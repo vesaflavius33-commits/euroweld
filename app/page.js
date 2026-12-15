@@ -2,328 +2,13 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { INITIAL_WORKERS } from '../lib/workersDatabase';
+import { TRANSLATIONS } from '../lib/translations';
 
-// CONFIGURE YOUR CONTACT & PAYMENT LINK HERE:
+// CONFIGURE YOUR CONTACT, PAYMENT LINK & ADMIN LOGIN:
 const OWNER_WHATSAPP = '40771306494'; // Replace with your WhatsApp number (e.g. 40741234567)
 const STRIPE_PAYMENT_LINK = ''; // Optional: paste your Stripe Payment Link URL here
-
-const TRANSLATIONS = {
-  en: {
-    brandSub: 'European Skilled & Unskilled Workforce Portal',
-    heroBadge: 'Germany • Netherlands • Spain • UK • EU',
-    heroTitle: 'Hire Pre-Vetted Skilled & General Workers Across Europe',
-    heroSub: 'Direct access to 340+ verified welders, electricians, construction crews, warehouse staff, and agricultural workers ready for immediate deployment.',
-    ctaHire: 'Hire Workers Now',
-    ctaRegister: 'Register as Worker (Free)',
-    statWorkers: 'Registered Workers',
-    statCountries: 'EU Destinations',
-    statSectors: 'Active Industries',
-    tabWorkers: 'Find Workers',
-    tabPricing: 'Company Plans & Pricing',
-    tabAdmin: 'Leads & Dashboard',
-    filterAll: 'All Workers',
-    filterSkilled: 'Skilled Trades',
-    filterUnskilled: 'Unskilled / General',
-    allIndustries: 'All Industries',
-    allCountries: 'All Target Countries',
-    searchPlaceholder: 'Search role (e.g. TIG Welder, Warehouse, Electrician)...',
-    showingText: 'Showing',
-    ofText: 'of',
-    workersWord: 'workers',
-    skilledTag: 'Skilled',
-    unskilledTag: 'General / Unskilled',
-    yearsExp: 'yrs exp.',
-    availNow: 'Available Immediately',
-    availSoon: 'Available in 7 days',
-    unlockBtn: 'Unlock Contact / Hire',
-    loadMore: 'Load More Workers',
-    quickTitle: 'Need a Custom Team Fast?',
-    quickSub: 'Tell us how many skilled or unskilled workers you need. We reply within 2 hours.',
-    compNamePh: 'Company Name & Country (e.g. BauTech GmbH, Germany)',
-    compPhonePh: 'Company Email or WhatsApp',
-    compNeedPh: 'e.g. Need 4 TIG Welders and 6 Warehouse workers next week...',
-    sendReqBtn: 'Request Workers',
-    pricingTitle: 'Simple B2B Pricing for Companies',
-    pricingSub: 'Workers register 100% free. Companies pay only when unlocking verified candidates or requesting teams.',
-    p1Name: 'Single Contact Unlock',
-    p1Price: '€19',
-    p1Period: '/ worker',
-    p1Desc: 'Direct phone & WhatsApp number + full CV & certificates for 1 selected worker.',
-    p2Name: 'Company Unlimited Pass',
-    p2Price: '€149',
-    p2Period: '/ month',
-    p2Desc: 'Unlimited access to all 340+ worker contacts, priority filtering, and daily new candidates.',
-    p3Name: 'Turnkey Team Placement',
-    p3Price: 'Custom',
-    p3Period: '/ per hire',
-    p3Desc: 'We screen, verify documents, and organize transport for teams of 3 to 50+ workers.',
-    selectPlanBtn: 'Activate Plan / Contact Desk',
-    regModalTitle: 'Worker Registration (100% Free)',
-    regModalSub: 'Join 340+ workers getting hired directly by European companies.',
-    fullNamePh: 'Full Name',
-    rolePh: 'Profession / Role (e.g. MIG Welder, Warehouse Picker)',
-    phonePh: 'WhatsApp Phone Number',
-    submitWorkerBtn: 'Create Worker Profile',
-    unlockTitle: 'Unlock Candidate & Direct Hire',
-    unlockSub: 'To protect worker privacy, contact details are available exclusively to registered companies.',
-    payStripeBtn: 'Pay Online with Card (Instant Access)',
-    orderWhatsappBtn: 'Request Invoice & Contact via WhatsApp',
-    reqSentAlert: 'Request saved! Redirecting to our recruitment desk...',
-    workerAddedAlert: 'Profile registered! You are now listed in the database.'
-  },
-  ro: {
-    brandSub: 'Portal European de Forță de Muncă Calificată și Necalificată',
-    heroBadge: 'Germania • Olanda • Spania • UK • UE',
-    heroTitle: 'Angajează Muncitori Calificați și Necalificați Verificați în Europa',
-    heroSub: 'Acces direct la peste 340 de sudori, electricieni, constructori, personal depozit și lucrători în agricultură pregătiți de plecare imediată.',
-    ctaHire: 'Caută Muncitori',
-    ctaRegister: 'Înscriere Muncitor (Gratuit)',
-    statWorkers: 'Muncitori Înscriși',
-    statCountries: 'Țări Destinație',
-    statSectors: 'Domenii Active',
-    tabWorkers: 'Bază Muncitori',
-    tabPricing: 'Pachete Firme & Prețuri',
-    tabAdmin: 'Cereri & Panou Admin',
-    filterAll: 'Toți Muncitorii',
-    filterSkilled: 'Calificați',
-    filterUnskilled: 'Necalificați',
-    allIndustries: 'Toate Domeniile',
-    allCountries: 'Toate Țările',
-    searchPlaceholder: 'Caută meserie (ex: Sudor TIG, Depozit, Electrician)...',
-    showingText: 'Se afișează',
-    ofText: 'din',
-    workersWord: 'muncitori',
-    skilledTag: 'Calificat',
-    unskilledTag: 'Necalificat',
-    yearsExp: 'ani exp.',
-    availNow: 'Disponibil Imediat',
-    availSoon: 'Disponibil în 7 zile',
-    unlockBtn: 'Deblochează Contact',
-    loadMore: 'Încarcă Mai Mulți Muncitori',
-    quickTitle: 'Ai Nevoie Rapid de o Echipă?',
-    quickSub: 'Spune-ne câți muncitori calificați sau necalificați cauți. Răspundem în 2 ore.',
-    compNamePh: 'Nume Firmă și Țara (ex: Construct SRL, Germania)',
-    compPhonePh: 'Email sau WhatsApp Firmă',
-    compNeedPh: 'ex: Căutăm 4 sudori TIG și 6 muncitori depozit de săptămâna viitoare...',
-    sendReqBtn: 'Trimite Cererea',
-    pricingTitle: 'Tarife Transparente pentru Firme',
-    pricingSub: 'Muncitorii se înscriu 100% gratuit. Firmele plătesc doar pentru deblocarea contactelor sau recrutare.',
-    p1Name: 'Deblocare 1 Contact',
-    p1Price: '19 €',
-    p1Period: '/ muncitor',
-    p1Desc: 'Număr direct de telefon & WhatsApp + detalii experiență și certificate pentru 1 candidat.',
-    p2Name: 'Abonament Nelimitat Firmă',
-    p2Price: '149 €',
-    p2Period: '/ lună',
-    p2Desc: 'Acces nelimitat la toți cei peste 340 de muncitori și candidați noi zilnic.',
-    p3Name: 'Recrutare Echipă la Cheie',
-    p3Price: 'La cerere',
-    p3Period: '/ angajat',
-    p3Desc: 'Selectăm, verificăm actele și organizăm plecarea pentru echipe de 3–50+ muncitori.',
-    selectPlanBtn: 'Activează Pachetul / Contact',
-    regModalTitle: 'Înscriere Muncitor (100% Gratuit)',
-    regModalSub: 'Alătură-te celor peste 340 de muncitori contactați direct de firme europene.',
-    fullNamePh: 'Nume și Prenume',
-    rolePh: 'Meserie (ex: Sudor MIG, Lucrător Depozit)',
-    phonePh: 'Număr de telefon WhatsApp',
-    submitWorkerBtn: 'Salvează Profilul',
-    unlockTitle: 'Deblocare Contact Candidat',
-    unlockSub: 'Pentru protecția datelor, numărul de telefon este disponibil exclusiv firmelor.',
-    payStripeBtn: 'Plătește Online cu Cardul (Acces Instant)',
-    orderWhatsappBtn: 'Cere Factură și Contact pe WhatsApp',
-    reqSentAlert: 'Cerere înregistrată! Te redirecționăm către echipa noastră...',
-    workerAddedAlert: 'Profil înregistrat! Ai fost adăugat în baza de date.'
-  },
-  de: {
-    brandSub: 'Europäisches Portal für Fachkräfte und Hilfsarbeiter',
-    heroBadge: 'Deutschland • Niederlande • Spanien • UK • EU',
-    heroTitle: 'Geprüfte Fachkräfte & Helfer in ganz Europa einstellen',
-    heroSub: 'Direkter Zugang zu über 340 geprüften Schweißern, Elektrikern, Bauarbeitern, Lagerhelfern und Erntehelfern – sofort einsatzbereit.',
-    ctaHire: 'Mitarbeiter finden',
-    ctaRegister: 'Als Arbeiter registrieren (Gratis)',
-    statWorkers: 'Registrierte Arbeiter',
-    statCountries: 'EU-Zielländer',
-    statSectors: 'Aktive Branchen',
-    tabWorkers: 'Mitarbeiter suchen',
-    tabPricing: 'Firmenpreise & Pakete',
-    tabAdmin: 'Anfragen & Dashboard',
-    filterAll: 'Alle Mitarbeiter',
-    filterSkilled: 'Fachkräfte',
-    filterUnskilled: 'Hilfsarbeiter',
-    allIndustries: 'Alle Branchen',
-    allCountries: 'Alle Zielländer',
-    searchPlaceholder: 'Beruf suchen (z.B. WIG-Schweißer, Lager, Elektriker)...',
-    showingText: 'Zeige',
-    ofText: 'von',
-    workersWord: 'Mitarbeitern',
-    skilledTag: 'Fachkraft',
-    unskilledTag: 'Helfer',
-    yearsExp: 'J. Erf.',
-    availNow: 'Sofort verfügbar',
-    availSoon: 'In 7 Tagen verfügbar',
-    unlockBtn: 'Kontakt freischalten',
-    loadMore: 'Mehr Mitarbeiter laden',
-    quickTitle: 'Schnell ein Team benötigt?',
-    quickSub: 'Teilen Sie uns Ihren Bedarf mit. Rückmeldung innerhalb von 2 Stunden.',
-    compNamePh: 'Firmenname & Land (z.B. Metallbau GmbH, Deutschland)',
-    compPhonePh: 'Firmen-E-Mail oder WhatsApp',
-    compNeedPh: 'z.B. Suche 4 WIG-Schweißer und 6 Lagerhelfer ab nächster Woche...',
-    sendReqBtn: 'Personal anfragen',
-    pricingTitle: 'Klare B2B-Preise für Unternehmen',
-    pricingSub: 'Für Arbeiter 100% kostenlos. Firmen zahlen nur für freigeschaltete Kontakte.',
-    p1Name: 'Einzelkontakt Freischaltung',
-    p1Price: '19 €',
-    p1Period: '/ Arbeiter',
-    p1Desc: 'Direkte Telefon- & WhatsApp-Nummer inkl. Qualifikationsnachweis.',
-    p2Name: 'Firmen-Flatrate',
-    p2Price: '149 €',
-    p2Period: '/ Monat',
-    p2Desc: 'Unbegrenzter Zugriff auf alle 340+ Arbeiterkontakte und Neuzugänge.',
-    p3Name: 'Komplett-Teamvermittlung',
-    p3Price: 'Individuell',
-    p3Period: '/ Einstellung',
-    p3Desc: 'Vorauswahl, Dokumentenprüfung und Anreiseorganisation für Teams.',
-    selectPlanBtn: 'Paket wählen / Kontakt',
-    regModalTitle: 'Arbeiter-Registrierung (Kostenlos)',
-    regModalSub: 'Schließen Sie sich über 340 Arbeitern in Europa an.',
-    fullNamePh: 'Vollständiger Name',
-    rolePh: 'Beruf / Tätigkeit (z.B. Schweißer, Lagerhelfer)',
-    phonePh: 'WhatsApp-Telefonnummer',
-    submitWorkerBtn: 'Profil erstellen',
-    unlockTitle: 'Kandidatenkontakt freischalten',
-    unlockSub: 'Kontaktdaten sind ausschließlich für verifizierte Unternehmen sichtbar.',
-    payStripeBtn: 'Online mit Karte zahlen',
-    orderWhatsappBtn: 'Rechnung & Kontakt per WhatsApp',
-    reqSentAlert: 'Anfrage gespeichert! Weiterleitung...',
-    workerAddedAlert: 'Profil erstellt! Sie sind jetzt gelistet.'
-  },
-  nl: {
-    brandSub: 'Europees Portaal voor Vakmensen en Ongeschoold Personeel',
-    heroBadge: 'Duitsland • Nederland • Spanje • VK • EU',
-    heroTitle: 'Huur Geverifieerde Vakmensen & Productiemedewerkers in Europa',
-    heroSub: 'Directe toegang tot 340+ gecontroleerde lassers, elektriciens, bouwvakkers, magazijnmedewerkers en landbouwpersoneel.',
-    ctaHire: 'Zoek Personeel',
-    ctaRegister: 'Inschrijven als Werknemer (Gratis)',
-    statWorkers: 'Geregistreerde Werknemers',
-    statCountries: 'EU-Bestemmingen',
-    statSectors: 'Actieve Sectoren',
-    tabWorkers: 'Personeel Vinden',
-    tabPricing: 'Bedrijfstarieven',
-    tabAdmin: 'Aanvragen & Dashboard',
-    filterAll: 'Alle Werknemers',
-    filterSkilled: 'Vakmensen',
-    filterUnskilled: 'Ongeschoold / Algemeen',
-    allIndustries: 'Alle Sectoren',
-    allCountries: 'Alle Landen',
-    searchPlaceholder: 'Zoek functie (bijv. TIG Lasser, Magazijn, Elektricien)...',
-    showingText: 'Toont',
-    ofText: 'van',
-    workersWord: 'werknemers',
-    skilledTag: 'Vakman',
-    unskilledTag: 'Algemeen',
-    yearsExp: 'jr. erv.',
-    availNow: 'Direct beschikbaar',
-    availSoon: 'Beschikbaar binnen 7 dagen',
-    unlockBtn: 'Contact Ontgrendelen',
-    loadMore: 'Meer Werknemers Laden',
-    quickTitle: 'Snel een Team Nodig?',
-    quickSub: 'Vertel ons hoeveel personeel u zoekt. Reactie binnen 2 uur.',
-    compNamePh: 'Bedrijfsnaam & Land (bijv. Metaal BV, Nederland)',
-    compPhonePh: 'Zakelijke E-mail of WhatsApp',
-    compNeedPh: 'bijv. 4 TIG-lassers en 6 magazijnmedewerkers nodig...',
-    sendReqBtn: 'Personeel Aanvragen',
-    pricingTitle: 'Transparante B2B-Tarieven voor Bedrijven',
-    pricingSub: 'Gratis voor werknemers. Bedrijven betalen alleen voor contacttoegang.',
-    p1Name: 'Enkel Contact Ontgrendelen',
-    p1Price: '€19',
-    p1Period: '/ werknemer',
-    p1Desc: 'Direct telefoon- & WhatsApp-nummer plus certificaten voor 1 kandidaat.',
-    p2Name: 'Onbeperkt Bedrijfspas',
-    p2Price: '€149',
-    p2Period: '/ maand',
-    p2Desc: 'Onbeperkte toegang tot alle 340+ werknemers en dagelijkse updates.',
-    p3Name: 'Complete Teamplaatsing',
-    p3Price: 'Op maat',
-    p3Period: '/ plaatsing',
-    p3Desc: 'Selectie, documentcontrole en transport voor teams van 3 tot 50+.',
-    selectPlanBtn: 'Pakket Kiezen / Contact',
-    regModalTitle: 'Werknemer Registratie (100% Gratis)',
-    regModalSub: 'Sluit u aan bij 340+ werknemers voor Europese bedrijven.',
-    fullNamePh: 'Volledige Naam',
-    rolePh: 'Beroep / Functie (bijv. Lasser, Orderpicker)',
-    phonePh: 'WhatsApp Telefoonnummer',
-    submitWorkerBtn: 'Profiel Aanmaken',
-    unlockTitle: 'Kandidaatcontact Ontgrendelen',
-    unlockSub: 'Contactgegevens zijn alleen beschikbaar voor bedrijven.',
-    payStripeBtn: 'Direct Online Betalen met Kaart',
-    orderWhatsappBtn: 'Factuur & Contact via WhatsApp',
-    reqSentAlert: 'Aanvraag opgeslagen! Doorsturen...',
-    workerAddedAlert: 'Profiel geregistreerd!'
-  },
-  es: {
-    brandSub: 'Portal Europeo de Trabajadores Cualificados y No Cualificados',
-    heroBadge: 'Alemania • Países Bajos • España • Reino Unido • UE',
-    heroTitle: 'Contrata Trabajadores Cualificados y Generales Verificados en Europa',
-    heroSub: 'Acceso directo a más de 340 soldadores, electricistas, albañiles, mozos de almacén y trabajadores agrícolas listos para empezar.',
-    ctaHire: 'Buscar Trabajadores',
-    ctaRegister: 'Registro Trabajador (Gratis)',
-    statWorkers: 'Trabajadores Inscritos',
-    statCountries: 'Destinos UE',
-    statSectors: 'Sectores Activos',
-    tabWorkers: 'Buscar Personal',
-    tabPricing: 'Planes para Empresas',
-    tabAdmin: 'Solicitudes y Panel',
-    filterAll: 'Todos',
-    filterSkilled: 'Cualificados',
-    filterUnskilled: 'No Cualificados',
-    allIndustries: 'Todos los Sectores',
-    allCountries: 'Todos los Países',
-    searchPlaceholder: 'Buscar puesto (ej. Soldador TIG, Almacén, Electricista)...',
-    showingText: 'Mostrando',
-    ofText: 'de',
-    workersWord: 'trabajadores',
-    skilledTag: 'Cualificado',
-    unskilledTag: 'General',
-    yearsExp: 'años exp.',
-    availNow: 'Disponibilidad Inmediata',
-    availSoon: 'Disponible en 7 días',
-    unlockBtn: 'Desbloquear Contacto',
-    loadMore: 'Cargar Más Trabajadores',
-    quickTitle: '¿Necesitas un Equipo Rápido?',
-    quickSub: 'Dinos cuántos trabajadores necesitas. Respondemos en 2 horas.',
-    compNamePh: 'Empresa y País (ej. Construcciones SL, España)',
-    compPhonePh: 'Email o WhatsApp de la Empresa',
-    compNeedPh: 'ej. Necesitamos 4 soldadores TIG y 6 operarios de almacén...',
-    sendReqBtn: 'Solicitar Personal',
-    pricingTitle: 'Tarifas Simples B2B para Empresas',
-    pricingSub: 'Registro 100% gratuito para trabajadores. Las empresas pagan por acceso.',
-    p1Name: 'Desbloquear 1 Contacto',
-    p1Price: '19 €',
-    p1Period: '/ trabajador',
-    p1Desc: 'Teléfono directo, WhatsApp y certificados verificados de 1 candidato.',
-    p2Name: 'Pase Ilimitado Empresa',
-    p2Price: '149 €',
-    p2Period: '/ mes',
-    p2Desc: 'Acceso ilimitado a los más de 340 trabajadores y nuevos perfiles diarios.',
-    p3Name: 'Selección de Equipos',
-    p3Price: 'A medida',
-    p3Period: '/ contratación',
-    p3Desc: 'Selección, verificación de documentos y logística para grupos.',
-    selectPlanBtn: 'Activar Plan / Contactar',
-    regModalTitle: 'Registro de Trabajador (100% Gratis)',
-    regModalSub: 'Únete a más de 340 trabajadores contratados en Europa.',
-    fullNamePh: 'Nombre Completo',
-    rolePh: 'Oficio / Puesto (ej. Soldador, Almacén)',
-    phonePh: 'Teléfono WhatsApp',
-    submitWorkerBtn: 'Crear Perfil',
-    unlockTitle: 'Desbloquear Contacto del Candidato',
-    unlockSub: 'Los datos de contacto son exclusivos para empresas registradas.',
-    payStripeBtn: 'Pagar Online con Tarjeta',
-    orderWhatsappBtn: 'Pedir Factura y Contacto por WhatsApp',
-    reqSentAlert: '¡Solicitud guardada! Redirigiendo...',
-    workerAddedAlert: '¡Perfil registrado en la base de datos!'
-  }
-};
+const ADMIN_EMAIL = 'admin@euroworkforce.com';
+const ADMIN_PASSWORD = 'admin123';
 
 export default function EuroWorkforcePortal() {
   const [lang, setLang] = useState('en');
@@ -331,6 +16,8 @@ export default function EuroWorkforcePortal() {
 
   const [workers, setWorkers] = useState(INITIAL_WORKERS);
   const [leads, setLeads] = useState([]);
+  const [users, setUsers] = useState([]);
+  const [currentUser, setCurrentUser] = useState(null);
   const [activeTab, setActiveTab] = useState('workers');
 
   // Filters
@@ -345,24 +32,34 @@ export default function EuroWorkforcePortal() {
   const [compContact, setCompContact] = useState('');
   const [compNeed, setCompNeed] = useState('');
 
-  // Modals
-  const [showWorkerModal, setShowWorkerModal] = useState(false);
-  const [unlockModalData, setUnlockModalData] = useState(null);
+  // Auth Modal State
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [authMode, setAuthMode] = useState('login'); // 'login' | 'register'
+  const [accountType, setAccountType] = useState('worker'); // 'worker' | 'company'
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authName, setAuthName] = useState('');
+  const [authRole, setAuthRole] = useState('');
+  const [authCategory, setAuthCategory] = useState('skilled');
+  const [authIndustry, setAuthIndustry] = useState('Welding & Metal');
+  const [authCountry, setAuthCountry] = useState('Germany');
+  const [authPhone, setAuthPhone] = useState('');
+  const [authError, setAuthError] = useState('');
 
-  // New worker form
-  const [wName, setWName] = useState('');
-  const [wRole, setWRole] = useState('');
-  const [wCategory, setWCategory] = useState('skilled');
-  const [wIndustry, setWIndustry] = useState('Welding & Metal');
-  const [wCountry, setWCountry] = useState('Germany');
-  const [wPhone, setWPhone] = useState('');
+  // Unlock Modal
+  const [unlockModalData, setUnlockModalData] = useState(null);
 
   useEffect(() => {
     try {
       const savedWorkers = JSON.parse(localStorage.getItem('ew_custom_workers') || '[]');
       const savedLeads = JSON.parse(localStorage.getItem('ew_company_leads') || '[]');
+      const savedUsers = JSON.parse(localStorage.getItem('ew_users') || '[]');
+      const savedSession = JSON.parse(localStorage.getItem('ew_current_user') || 'null');
+
       if (savedWorkers.length > 0) setWorkers([...savedWorkers, ...INITIAL_WORKERS]);
       if (savedLeads.length > 0) setLeads(savedLeads);
+      if (savedUsers.length > 0) setUsers(savedUsers);
+      if (savedSession) setCurrentUser(savedSession);
     } catch (e) {
       // Ignore storage errors
     }
@@ -383,6 +80,102 @@ export default function EuroWorkforcePortal() {
       return true;
     });
   }, [workers, categoryFilter, industryFilter, countryFilter, searchTerm]);
+
+  const openAuth = (mode = 'login', defaultType = 'worker') => {
+    setAuthMode(mode);
+    setAccountType(defaultType);
+    setAuthError('');
+    setShowAuthModal(true);
+  };
+
+  const handleAuthSubmit = (e) => {
+    e.preventDefault();
+    setAuthError('');
+    const cleanEmail = authEmail.trim().toLowerCase();
+
+    if (authMode === 'login') {
+      if (cleanEmail === ADMIN_EMAIL.toLowerCase() && authPassword === ADMIN_PASSWORD) {
+        const adminObj = { email: cleanEmail, name: 'Admin', accountType: 'admin' };
+        setCurrentUser(adminObj);
+        localStorage.setItem('ew_current_user', JSON.stringify(adminObj));
+        setShowAuthModal(false);
+        setActiveTab('dashboard');
+        return;
+      }
+
+      const found = users.find(
+        (u) => u.email.toLowerCase() === cleanEmail && u.password === authPassword
+      );
+      if (!found) {
+        setAuthError(t.authErrorInvalid);
+        return;
+      }
+      setCurrentUser(found);
+      localStorage.setItem('ew_current_user', JSON.stringify(found));
+      setShowAuthModal(false);
+      setActiveTab('dashboard');
+    } else {
+      const exists = users.some((u) => u.email.toLowerCase() === cleanEmail);
+      if (exists || cleanEmail === ADMIN_EMAIL.toLowerCase()) {
+        setAuthError(t.authErrorExists);
+        return;
+      }
+
+      const newUser = {
+        id: `USR-${Date.now()}`,
+        email: cleanEmail,
+        password: authPassword,
+        name: authName,
+        accountType,
+        role: authRole,
+        category: authCategory,
+        industry: authIndustry,
+        country: authCountry,
+        phone: authPhone
+      };
+
+      const updatedUsers = [newUser, ...users];
+      setUsers(updatedUsers);
+      localStorage.setItem('ew_users', JSON.stringify(updatedUsers));
+      setCurrentUser(newUser);
+      localStorage.setItem('ew_current_user', JSON.stringify(newUser));
+
+      if (accountType === 'worker') {
+        const parts = authName.trim().split(' ');
+        const shortName = parts.length > 1 ? `${parts[0]} ${parts[1].charAt(0)}.` : authName;
+        const newWorker = {
+          id: `W-${3000 + workers.length}`,
+          name: shortName,
+          role: authRole || 'General Worker',
+          category: authCategory,
+          industry: authIndustry,
+          certification: authCategory === 'skilled' ? 'Verified Trade' : 'EU Work Ready',
+          country: authCountry,
+          languages: [lang.toUpperCase(), 'EN'],
+          experience: authCategory === 'skilled' ? 4 : 2,
+          immediate: true,
+          maskedPhone: `${authPhone.slice(0, 6)} *** ***`,
+          realPhone: authPhone,
+          email: cleanEmail
+        };
+        const updatedWorkers = [newWorker, ...workers];
+        setWorkers(updatedWorkers);
+        localStorage.setItem(
+          'ew_custom_workers',
+          JSON.stringify(updatedWorkers.filter((w) => w.realPhone))
+        );
+      }
+
+      setShowAuthModal(false);
+      setActiveTab('dashboard');
+    }
+  };
+
+  const handleLogout = () => {
+    setCurrentUser(null);
+    localStorage.removeItem('ew_current_user');
+    setActiveTab('workers');
+  };
 
   const handleQuickCompanySubmit = (e) => {
     e.preventDefault();
@@ -408,37 +201,6 @@ export default function EuroWorkforcePortal() {
     window.open(`https://wa.me/${OWNER_WHATSAPP}?text=${msg}`, '_blank');
   };
 
-  const handleAddWorker = (e) => {
-    e.preventDefault();
-    if (!wName || !wRole || !wPhone) return;
-    const parts = wName.trim().split(' ');
-    const shortName = parts.length > 1 ? `${parts[0]} ${parts[1].charAt(0)}.` : wName;
-    const newWorker = {
-      id: `W-${3000 + workers.length}`,
-      name: shortName,
-      role: wRole,
-      category: wCategory,
-      industry: wIndustry,
-      certification: wCategory === 'skilled' ? 'Verified Trade' : 'EU Work Ready',
-      country: wCountry,
-      languages: [lang.toUpperCase(), 'EN'],
-      experience: wCategory === 'skilled' ? 4 : 2,
-      immediate: true,
-      maskedPhone: `${wPhone.slice(0, 6)} *** ***`,
-      realPhone: wPhone
-    };
-    const updatedAll = [newWorker, ...workers];
-    setWorkers(updatedAll);
-    const customOnly = updatedAll.filter((item) => item.realPhone);
-    localStorage.setItem('ew_custom_workers', JSON.stringify(customOnly));
-
-    setWName('');
-    setWRole('');
-    setWPhone('');
-    setShowWorkerModal(false);
-    alert(t.workerAddedAlert);
-  };
-
   const openWhatsAppForUnlock = (itemTitle, priceLabel) => {
     const msg = encodeURIComponent(
       `Hello! Our company wants to unlock / activate: ${itemTitle} (${priceLabel}). Please send payment details.`
@@ -446,9 +208,11 @@ export default function EuroWorkforcePortal() {
     window.open(`https://wa.me/${OWNER_WHATSAPP}?text=${msg}`, '_blank');
   };
 
+  const customRegisteredWorkers = workers.filter((w) => w.realPhone);
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 font-sans">
-      {/* TOP HEADER */}
+      {/* TOP HEADER WITH LOGIN */}
       <header className="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -463,21 +227,48 @@ export default function EuroWorkforcePortal() {
             </div>
           </div>
 
-          {/* 5 LANGUAGE SWITCHER */}
-          <div className="flex items-center gap-1 bg-slate-800 p-1 rounded-lg">
-            {['en', 'ro', 'de', 'nl', 'es'].map((code) => (
+          <div className="flex flex-wrap items-center gap-3">
+            {/* 5 LANGUAGE SWITCHER */}
+            <div className="flex items-center gap-1 bg-slate-800 p-1 rounded-lg">
+              {['en', 'ro', 'de', 'nl', 'es'].map((code) => (
+                <button
+                  key={code}
+                  onClick={() => setLang(code)}
+                  className={`px-2 py-1 rounded text-xs font-bold uppercase transition cursor-pointer ${
+                    lang === code
+                      ? 'bg-amber-500 text-slate-950'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {code}
+                </button>
+              ))}
+            </div>
+
+            {/* LOGIN / ACCOUNT BUTTON */}
+            {!currentUser ? (
               <button
-                key={code}
-                onClick={() => setLang(code)}
-                className={`px-2.5 py-1 rounded text-xs font-bold uppercase transition ${
-                  lang === code
-                    ? 'bg-amber-500 text-slate-950'
-                    : 'text-slate-300 hover:text-white'
-                }`}
+                onClick={() => openAuth('login', 'worker')}
+                className="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold transition cursor-pointer"
               >
-                {code}
+                {t.loginBtn}
               </button>
-            ))}
+            ) : (
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setActiveTab('dashboard')}
+                  className="px-3 py-1.5 rounded-lg bg-slate-800 border border-amber-500/50 text-amber-300 text-xs font-bold cursor-pointer"
+                >
+                  {currentUser.name}
+                </button>
+                <button
+                  onClick={handleLogout}
+                  className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-red-900/60 text-slate-300 text-xs font-semibold cursor-pointer"
+                >
+                  {t.logoutBtn}
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </header>
@@ -504,14 +295,13 @@ export default function EuroWorkforcePortal() {
                 {t.ctaHire}
               </button>
               <button
-                onClick={() => setShowWorkerModal(true)}
+                onClick={() => openAuth('register', 'worker')}
                 className="px-5 py-3 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-semibold text-sm border border-slate-600 transition cursor-pointer"
               >
                 {t.ctaRegister}
               </button>
             </div>
 
-            {/* LIVE COUNTERS */}
             <div className="grid grid-cols-3 gap-4 pt-4 border-t border-slate-700/80 max-w-lg">
               <div>
                 <div className="text-2xl sm:text-3xl font-extrabold text-amber-400">
@@ -530,7 +320,6 @@ export default function EuroWorkforcePortal() {
             </div>
           </div>
 
-          {/* COMPANY LEAD FORM */}
           <div className="lg:col-span-5 bg-slate-800/90 border border-slate-700 rounded-2xl p-6 shadow-xl">
             <h2 className="text-xl font-bold text-amber-400">{t.quickTitle}</h2>
             <p className="text-xs text-slate-300 mt-1 mb-4">{t.quickSub}</p>
@@ -593,14 +382,14 @@ export default function EuroWorkforcePortal() {
             {t.tabPricing}
           </button>
           <button
-            onClick={() => setActiveTab('admin')}
+            onClick={() => setActiveTab('dashboard')}
             className={`px-4 py-2 rounded-lg text-sm font-bold transition cursor-pointer ${
-              activeTab === 'admin'
+              activeTab === 'dashboard'
                 ? 'bg-slate-900 text-white'
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
-            {t.tabAdmin} ({leads.length})
+            {t.tabDashboard}
           </button>
         </div>
       </div>
@@ -609,7 +398,6 @@ export default function EuroWorkforcePortal() {
       <main className="max-w-7xl mx-auto px-4 py-8">
         {activeTab === 'workers' && (
           <div className="space-y-6">
-            {/* FILTER BAR */}
             <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-4">
               <div className="flex flex-wrap gap-2">
                 {[
@@ -677,7 +465,6 @@ export default function EuroWorkforcePortal() {
               </div>
             </div>
 
-            {/* WORKER CARDS GRID */}
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredWorkers.slice(0, visibleCount).map((worker) => (
                 <div
@@ -701,9 +488,7 @@ export default function EuroWorkforcePortal() {
                       </span>
                     </div>
 
-                    <div className="mt-2 font-semibold text-sm text-slate-800">
-                      {worker.role}
-                    </div>
+                    <div className="mt-2 font-semibold text-sm text-slate-800">{worker.role}</div>
 
                     <div className="mt-3 space-y-1.5 text-xs text-slate-600">
                       <div>
@@ -755,7 +540,6 @@ export default function EuroWorkforcePortal() {
           </div>
         )}
 
-        {/* PRICING TAB FOR COMPANIES */}
         {activeTab === 'pricing' && (
           <div className="space-y-8">
             <div className="text-center max-w-2xl mx-auto">
@@ -780,18 +564,14 @@ export default function EuroWorkforcePortal() {
                   <div>
                     <h3 className="text-lg font-bold">{plan.name}</h3>
                     <div className="mt-4 flex items-baseline gap-1">
-                      <span className="text-4xl font-extrabold text-amber-500">
-                        {plan.price}
-                      </span>
+                      <span className="text-4xl font-extrabold text-amber-500">{plan.price}</span>
                       <span className="text-xs opacity-75">{plan.period}</span>
                     </div>
                     <p className="mt-4 text-sm opacity-85 leading-relaxed">{plan.desc}</p>
                   </div>
 
                   <button
-                    onClick={() =>
-                      setUnlockModalData({ title: plan.name, price: plan.price })
-                    }
+                    onClick={() => setUnlockModalData({ title: plan.name, price: plan.price })}
                     className={`mt-6 w-full py-3 rounded-xl font-bold text-sm transition cursor-pointer ${
                       plan.featured
                         ? 'bg-amber-500 hover:bg-amber-400 text-slate-950'
@@ -806,108 +586,265 @@ export default function EuroWorkforcePortal() {
           </div>
         )}
 
-        {/* ADMIN & LEADS DASHBOARD */}
-        {activeTab === 'admin' && (
-          <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
-            <h2 className="text-xl font-bold">
-              Company Requests ({leads.length}) & Newly Registered Workers
-            </h2>
-            {leads.length === 0 ? (
-              <p className="text-sm text-slate-500">
-                No company requests submitted in this browser yet. Fill the &quot;{t.quickTitle}&quot; form to test.
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {leads.map((l) => (
-                  <div key={l.id} className="p-4 rounded-lg bg-slate-50 border border-slate-200 text-sm">
-                    <div className="font-bold">{l.company} — <span className="text-amber-600">{l.contact}</span></div>
-                    <div className="text-slate-600 mt-1">{l.details}</div>
-                    <div className="text-xs text-slate-400 mt-1">{l.date}</div>
-                  </div>
-                ))}
+        {/* MY DASHBOARD (GUEST / WORKER / COMPANY / ADMIN) */}
+        {activeTab === 'dashboard' && (
+          <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-6">
+            {!currentUser && (
+              <div className="text-center py-10 space-y-4 max-w-md mx-auto">
+                <h2 className="text-xl font-extrabold">{t.dashGuestTitle}</h2>
+                <p className="text-sm text-slate-600">{t.dashGuestSub}</p>
+                <div className="flex justify-center gap-3">
+                  <button
+                    onClick={() => openAuth('login', 'worker')}
+                    className="px-5 py-2.5 rounded-lg bg-slate-900 text-white text-sm font-bold cursor-pointer"
+                  >
+                    {t.authLoginTab}
+                  </button>
+                  <button
+                    onClick={() => openAuth('register', 'worker')}
+                    className="px-5 py-2.5 rounded-lg bg-amber-500 text-slate-950 text-sm font-bold cursor-pointer"
+                  >
+                    {t.authRegisterTab}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {currentUser && currentUser.accountType === 'worker' && (
+              <div className="space-y-4">
+                <h2 className="text-xl font-extrabold">{t.dashWorkerTitle}</h2>
+                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-sm">
+                  <div><strong>Name:</strong> {currentUser.name}</div>
+                  <div><strong>Email:</strong> {currentUser.email}</div>
+                  <div><strong>Role:</strong> {currentUser.role}</div>
+                  <div><strong>Sector:</strong> {currentUser.industry}</div>
+                  <div><strong>Target Country:</strong> {currentUser.country}</div>
+                  <div><strong>WhatsApp:</strong> {currentUser.phone}</div>
+                  <div className="text-emerald-600 font-bold">● Profile Active in Database</div>
+                </div>
+              </div>
+            )}
+
+            {currentUser && currentUser.accountType === 'company' && (
+              <div className="space-y-4">
+                <h2 className="text-xl font-extrabold">{t.dashCompanyTitle}</h2>
+                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-sm">
+                  <div><strong>Company:</strong> {currentUser.name}</div>
+                  <div><strong>Email:</strong> {currentUser.email}</div>
+                  <div><strong>Country:</strong> {currentUser.country}</div>
+                  <div><strong>WhatsApp:</strong> {currentUser.phone}</div>
+                </div>
+                <button
+                  onClick={() => setActiveTab('pricing')}
+                  className="px-4 py-2 rounded-lg bg-amber-500 text-slate-950 text-sm font-bold cursor-pointer"
+                >
+                  {t.tabPricing}
+                </button>
+              </div>
+            )}
+
+            {currentUser && currentUser.accountType === 'admin' && (
+              <div className="space-y-6">
+                <h2 className="text-xl font-extrabold text-amber-600">{t.dashAdminTitle}</h2>
+                <div>
+                  <h3 className="font-bold text-base mb-2">Company Leads ({leads.length})</h3>
+                  {leads.length === 0 ? (
+                    <p className="text-xs text-slate-500">No company leads submitted yet.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {leads.map((l) => (
+                        <div key={l.id} className="p-3 rounded-lg bg-slate-50 border text-sm">
+                          <strong>{l.company}</strong> ({l.contact}) — {l.details}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <h3 className="font-bold text-base mb-2">
+                    Newly Registered Workers ({customRegisteredWorkers.length})
+                  </h3>
+                  {customRegisteredWorkers.length === 0 ? (
+                    <p className="text-xs text-slate-500">No new workers registered in this browser yet.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {customRegisteredWorkers.map((w) => (
+                        <div key={w.id} className="p-3 rounded-lg bg-slate-50 border text-sm">
+                          <strong>{w.name}</strong> — {w.role} | Phone: <strong>{w.realPhone}</strong>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
           </div>
         )}
       </main>
 
-      {/* WORKER REGISTRATION MODAL */}
-      {showWorkerModal && (
+      {/* LOGIN / REGISTER MODAL */}
+      {showAuthModal && (
         <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center">
-              <h3 className="text-lg font-extrabold">{t.regModalTitle}</h3>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAuthMode('login')}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ${
+                    authMode === 'login' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'
+                  }`}
+                >
+                  {t.authLoginTab}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAuthMode('register')}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ${
+                    authMode === 'register' ? 'bg-amber-500 text-slate-950' : 'bg-slate-100 text-slate-700'
+                  }`}
+                >
+                  {t.authRegisterTab}
+                </button>
+              </div>
               <button
-                onClick={() => setShowWorkerModal(false)}
+                onClick={() => setShowAuthModal(false)}
                 className="text-slate-400 hover:text-slate-700 font-bold text-lg cursor-pointer"
               >
                 ✕
               </button>
             </div>
-            <p className="text-xs text-slate-500">{t.regModalSub}</p>
-            <form onSubmit={handleAddWorker} className="space-y-3">
-              <input
-                type="text"
-                required
-                value={wName}
-                onChange={(e) => setWName(e.target.value)}
-                placeholder={t.fullNamePh}
-                className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm"
-              />
-              <input
-                type="text"
-                required
-                value={wRole}
-                onChange={(e) => setWRole(e.target.value)}
-                placeholder={t.rolePh}
-                className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm"
-              />
-              <div className="grid grid-cols-2 gap-2">
-                <select
-                  value={wCategory}
-                  onChange={(e) => setWCategory(e.target.value)}
-                  className="px-3 py-2.5 rounded-lg border border-slate-300 text-sm bg-white"
-                >
-                  <option value="skilled">{t.skilledTag}</option>
-                  <option value="unskilled">{t.unskilledTag}</option>
-                </select>
-                <select
-                  value={wCountry}
-                  onChange={(e) => setWCountry(e.target.value)}
-                  className="px-3 py-2.5 rounded-lg border border-slate-300 text-sm bg-white"
-                >
-                  <option value="Germany">Germany</option>
-                  <option value="Netherlands">Netherlands</option>
-                  <option value="Spain">Spain</option>
-                  <option value="United Kingdom">United Kingdom</option>
-                  <option value="Italy">Italy</option>
-                </select>
+
+            {authError && (
+              <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
+                {authError}
               </div>
-              <select
-                value={wIndustry}
-                onChange={(e) => setWIndustry(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm bg-white"
-              >
-                <option value="Welding & Metal">Welding & Metal</option>
-                <option value="Construction">Construction</option>
-                <option value="Electrical & Tech">Electrical & Tech</option>
-                <option value="Logistics & Drivers">Logistics & Drivers</option>
-                <option value="Agriculture & Food">Agriculture & Food</option>
-                <option value="Hospitality & Care">Hospitality & Care</option>
-              </select>
+            )}
+
+            <form onSubmit={handleAuthSubmit} className="space-y-3">
+              {authMode === 'register' && (
+                <>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setAccountType('worker')}
+                      className={`py-2 px-2 rounded-lg text-xs font-bold border cursor-pointer ${
+                        accountType === 'worker'
+                          ? 'bg-amber-50 border-amber-500 text-amber-900'
+                          : 'border-slate-200 text-slate-600'
+                      }`}
+                    >
+                      {t.roleWorker}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAccountType('company')}
+                      className={`py-2 px-2 rounded-lg text-xs font-bold border cursor-pointer ${
+                        accountType === 'company'
+                          ? 'bg-amber-50 border-amber-500 text-amber-900'
+                          : 'border-slate-200 text-slate-600'
+                      }`}
+                    >
+                      {t.roleCompany}
+                    </button>
+                  </div>
+
+                  <input
+                    type="text"
+                    required
+                    value={authName}
+                    onChange={(e) => setAuthName(e.target.value)}
+                    placeholder={accountType === 'worker' ? t.fullNamePh : t.companyTitlePh}
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm"
+                  />
+                </>
+              )}
+
               <input
-                type="tel"
+                type="email"
                 required
-                value={wPhone}
-                onChange={(e) => setWPhone(e.target.value)}
-                placeholder={t.phonePh}
+                value={authEmail}
+                onChange={(e) => setAuthEmail(e.target.value)}
+                placeholder={t.emailPh}
                 className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm"
               />
+
+              <input
+                type="password"
+                required
+                value={authPassword}
+                onChange={(e) => setAuthPassword(e.target.value)}
+                placeholder={t.passwordPh}
+                className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm"
+              />
+
+              {authMode === 'register' && (
+                <>
+                  {accountType === 'worker' && (
+                    <>
+                      <input
+                        type="text"
+                        required
+                        value={authRole}
+                        onChange={(e) => setAuthRole(e.target.value)}
+                        placeholder={t.rolePh}
+                        className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm"
+                      />
+                      <div className="grid grid-cols-2 gap-2">
+                        <select
+                          value={authCategory}
+                          onChange={(e) => setAuthCategory(e.target.value)}
+                          className="px-3 py-2.5 rounded-lg border border-slate-300 text-sm bg-white"
+                        >
+                          <option value="skilled">{t.skilledTag}</option>
+                          <option value="unskilled">{t.unskilledTag}</option>
+                        </select>
+                        <select
+                          value={authIndustry}
+                          onChange={(e) => setAuthIndustry(e.target.value)}
+                          className="px-3 py-2.5 rounded-lg border border-slate-300 text-sm bg-white"
+                        >
+                          <option value="Welding & Metal">Welding & Metal</option>
+                          <option value="Construction">Construction</option>
+                          <option value="Electrical & Tech">Electrical & Tech</option>
+                          <option value="Logistics & Drivers">Logistics & Drivers</option>
+                          <option value="Agriculture & Food">Agriculture & Food</option>
+                          <option value="Hospitality & Care">Hospitality & Care</option>
+                        </select>
+                      </div>
+                    </>
+                  )}
+
+                  <select
+                    value={authCountry}
+                    onChange={(e) => setAuthCountry(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm bg-white"
+                  >
+                    <option value="Germany">Germany</option>
+                    <option value="Netherlands">Netherlands</option>
+                    <option value="Spain">Spain</option>
+                    <option value="United Kingdom">United Kingdom</option>
+                    <option value="Italy">Italy</option>
+                    <option value="Belgium">Belgium</option>
+                  </select>
+
+                  <input
+                    type="tel"
+                    required
+                    value={authPhone}
+                    onChange={(e) => setAuthPhone(e.target.value)}
+                    placeholder={t.phonePh}
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm"
+                  />
+                </>
+              )}
+
               <button
                 type="submit"
                 className="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm cursor-pointer"
               >
-                {t.submitWorkerBtn}
+                {authMode === 'login' ? t.submitLoginBtn : t.submitRegisterBtn}
               </button>
             </form>
           </div>
