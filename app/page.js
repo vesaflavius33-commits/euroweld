@@ -11,7 +11,7 @@ const SUPABASE_URL = 'https://ypsjkvafkjyuixmgbwet.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_qHtxUKwdHuhAFzsTkEJzMg_NPx0RY1w';
 const STRIPE_PAYMENT_LINK = ''; // Optional: paste your Stripe Payment Link URL here
 const ADMIN_EMAIL = 'admin@euroworkforce.com';
-const ADMIN_PASSWORD = 'admin123';
+const ADMIN_PASSWORD = '@Andreea93xxl';
 
 function getSupabaseHeaders(extra = {}) {
   const headers = {
