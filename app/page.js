@@ -1,753 +1,963 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { supabase } from '../lib/supabase';
-import { useAdmin } from '../lib/useAdmin';
-import {
-  ShieldCheck, Globe, Briefcase, Users, Search, CheckCircle,
-  Lock, Unlock, PlusCircle, LogOut, UserCheck, Building2, Wrench, Send, ShieldAlert, Trash2
-} from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { INITIAL_WORKERS } from '../lib/workersDatabase';
 
-const TRADES = [
-  'Welding & Metallurgy',
-  'Construction & Civil Works',
-  'Electrical & Automation',
-  'Plumbing & HVAC',
-  'Transport & Logistics (C+E)',
-  'Manufacturing & CNC',
-  'HoReCa & Hospitality',
-  'Agriculture & Food Processing'
-];
-
-const COUNTRIES = [
-  'Italy', 'United Kingdom', 'Ireland', 'Germany',
-  'Netherlands', 'Belgium', 'France', 'Austria', 'Switzerland', 'Spain'
-];
+// CONFIGURE YOUR CONTACT & PAYMENT LINK HERE:
+const OWNER_WHATSAPP = '40771306494'; // Replace with your WhatsApp number (e.g. 40741234567)
+const STRIPE_PAYMENT_LINK = ''; // Optional: paste your Stripe Payment Link URL here
 
 const TRANSLATIONS = {
   en: {
-    brandSub: 'International Skilled Workforce & Recruitment',
-    heroTitle: 'Pre-Vetted European Talent for Your Company',
-    heroDesc: 'Direct access to verified welders, electricians, builders, drivers, and specialists ready to relocate across Italy, UK, and Europe.',
-    tabTalent: 'Find Workers',
-    tabJobs: 'Open Jobs',
-    tabDashboard: 'My Dashboard',
-    tabAdmin: 'Admin Panel',
-    btnAuth: 'Sign In / Register',
-    btnLogout: 'Sign Out',
-    filterTrade: 'All Industries',
-    filterCountry: 'Preferred Country',
-    verifiedBadge: 'Verified by Recruiter',
-    unverifiedBadge: 'Pending Verification',
+    brandSub: 'European Skilled & Unskilled Workforce Portal',
+    heroBadge: 'Germany • Netherlands • Spain • UK • EU',
+    heroTitle: 'Hire Pre-Vetted Skilled & General Workers Across Europe',
+    heroSub: 'Direct access to 340+ verified welders, electricians, construction crews, warehouse staff, and agricultural workers ready for immediate deployment.',
+    ctaHire: 'Hire Workers Now',
+    ctaRegister: 'Register as Worker (Free)',
+    statWorkers: 'Registered Workers',
+    statCountries: 'EU Destinations',
+    statSectors: 'Active Industries',
+    tabWorkers: 'Find Workers',
+    tabPricing: 'Company Plans & Pricing',
+    tabAdmin: 'Leads & Dashboard',
+    filterAll: 'All Workers',
+    filterSkilled: 'Skilled Trades',
+    filterUnskilled: 'Unskilled / General',
+    allIndustries: 'All Industries',
+    allCountries: 'All Target Countries',
+    searchPlaceholder: 'Search role (e.g. TIG Welder, Warehouse, Electrician)...',
+    showingText: 'Showing',
+    ofText: 'of',
+    workersWord: 'workers',
+    skilledTag: 'Skilled',
+    unskilledTag: 'General / Unskilled',
     yearsExp: 'yrs exp.',
-    unlockBtn: 'Unlock Contact & CV',
-    unlockedLabel: 'Contact Unlocked',
-    requestTeamTitle: 'Need a Custom Team Fast?',
-    requestTeamDesc: 'Tell us how many workers you need and in which country. Our bilingual recruitment desk (EN/IT/RO) handles screening and paperwork.',
-    sendRequest: 'Request Candidates',
-    workerRegTitle: 'Looking for a Job Abroad?',
-    workerRegDesc: 'Create a free worker profile, select your target countries, and get matched with verified European employers.'
-  },
-  it: {
-    brandSub: 'Reclutamento Internazionale e Personale Qualificato',
-    heroTitle: 'Personale Europeo Selezionato per la Tua Azienda',
-    heroDesc: 'Accesso diretto a saldatori, elettricisti, edili, autisti e tecnici verificati, pronti per trasferirsi in Italia e in tutta Europa.',
-    tabTalent: 'Cerca Personale',
-    tabJobs: 'Offerte di Lavoro',
-    tabDashboard: 'Il Mio Profilo',
-    tabAdmin: 'Pannello Admin',
-    btnAuth: 'Accedi / Registrati',
-    btnLogout: 'Esci',
-    filterTrade: 'Tutti i Settori',
-    filterCountry: 'Paese Preferito',
-    verifiedBadge: 'Verificato dal Recruiter',
-    unverifiedBadge: 'In Verifica',
-    yearsExp: 'anni esp.',
-    unlockBtn: 'Sblocca Contatto e CV',
-    unlockedLabel: 'Contatto Sbloccato',
-    requestTeamTitle: 'Cerchi una Squadra Subito?',
-    requestTeamDesc: 'Dicci quanti lavoratori ti servono e in quale città. Il nostro team bilingue (IT/EN/RO) gestisce selezione e documenti.',
-    sendRequest: 'Richiedi Candidati',
-    workerRegTitle: 'Cerchi Lavoro all’Estero?',
-    workerRegDesc: 'Crea il tuo profilo gratuito, scegli i paesi di destinazione e fatti contattare da aziende europee verificate.'
+    availNow: 'Available Immediately',
+    availSoon: 'Available in 7 days',
+    unlockBtn: 'Unlock Contact / Hire',
+    loadMore: 'Load More Workers',
+    quickTitle: 'Need a Custom Team Fast?',
+    quickSub: 'Tell us how many skilled or unskilled workers you need. We reply within 2 hours.',
+    compNamePh: 'Company Name & Country (e.g. BauTech GmbH, Germany)',
+    compPhonePh: 'Company Email or WhatsApp',
+    compNeedPh: 'e.g. Need 4 TIG Welders and 6 Warehouse workers next week...',
+    sendReqBtn: 'Request Workers',
+    pricingTitle: 'Simple B2B Pricing for Companies',
+    pricingSub: 'Workers register 100% free. Companies pay only when unlocking verified candidates or requesting teams.',
+    p1Name: 'Single Contact Unlock',
+    p1Price: '€19',
+    p1Period: '/ worker',
+    p1Desc: 'Direct phone & WhatsApp number + full CV & certificates for 1 selected worker.',
+    p2Name: 'Company Unlimited Pass',
+    p2Price: '€149',
+    p2Period: '/ month',
+    p2Desc: 'Unlimited access to all 340+ worker contacts, priority filtering, and daily new candidates.',
+    p3Name: 'Turnkey Team Placement',
+    p3Price: 'Custom',
+    p3Period: '/ per hire',
+    p3Desc: 'We screen, verify documents, and organize transport for teams of 3 to 50+ workers.',
+    selectPlanBtn: 'Activate Plan / Contact Desk',
+    regModalTitle: 'Worker Registration (100% Free)',
+    regModalSub: 'Join 340+ workers getting hired directly by European companies.',
+    fullNamePh: 'Full Name',
+    rolePh: 'Profession / Role (e.g. MIG Welder, Warehouse Picker)',
+    phonePh: 'WhatsApp Phone Number',
+    submitWorkerBtn: 'Create Worker Profile',
+    unlockTitle: 'Unlock Candidate & Direct Hire',
+    unlockSub: 'To protect worker privacy, contact details are available exclusively to registered companies.',
+    payStripeBtn: 'Pay Online with Card (Instant Access)',
+    orderWhatsappBtn: 'Request Invoice & Contact via WhatsApp',
+    reqSentAlert: 'Request saved! Redirecting to our recruitment desk...',
+    workerAddedAlert: 'Profile registered! You are now listed in the database.'
   },
   ro: {
-    brandSub: 'Recrutare Internațională & Forță de Muncă Calificată',
-    heroTitle: 'Găsește un Loc de Muncă Sigur în Străinătate',
-    heroDesc: 'Creează-ți profilul gratuit, alege țările în care vrei să lucrezi (Italia, UK, Germania, Olanda etc.) și conectează-te direct cu angajatori verificați.',
-    tabTalent: 'Candidați Înregistrați',
-    tabJobs: 'Locuri de Muncă',
-    tabDashboard: 'Contul Meu',
-    tabAdmin: 'Panou Admin',
-    btnAuth: 'Autentificare / Cont Nou',
-    btnLogout: 'Deconectare',
-    filterTrade: 'Toate Domeniile',
-    filterCountry: 'Țara Dorită',
-    verifiedBadge: 'Verificat de Recrutor',
-    unverifiedBadge: 'În curs de verificare',
+    brandSub: 'Portal European de Forță de Muncă Calificată și Necalificată',
+    heroBadge: 'Germania • Olanda • Spania • UK • UE',
+    heroTitle: 'Angajează Muncitori Calificați și Necalificați Verificați în Europa',
+    heroSub: 'Acces direct la peste 340 de sudori, electricieni, constructori, personal depozit și lucrători în agricultură pregătiți de plecare imediată.',
+    ctaHire: 'Caută Muncitori',
+    ctaRegister: 'Înscriere Muncitor (Gratuit)',
+    statWorkers: 'Muncitori Înscriși',
+    statCountries: 'Țări Destinație',
+    statSectors: 'Domenii Active',
+    tabWorkers: 'Bază Muncitori',
+    tabPricing: 'Pachete Firme & Prețuri',
+    tabAdmin: 'Cereri & Panou Admin',
+    filterAll: 'Toți Muncitorii',
+    filterSkilled: 'Calificați',
+    filterUnskilled: 'Necalificați',
+    allIndustries: 'Toate Domeniile',
+    allCountries: 'Toate Țările',
+    searchPlaceholder: 'Caută meserie (ex: Sudor TIG, Depozit, Electrician)...',
+    showingText: 'Se afișează',
+    ofText: 'din',
+    workersWord: 'muncitori',
+    skilledTag: 'Calificat',
+    unskilledTag: 'Necalificat',
     yearsExp: 'ani exp.',
+    availNow: 'Disponibil Imediat',
+    availSoon: 'Disponibil în 7 zile',
     unlockBtn: 'Deblochează Contact',
-    unlockedLabel: 'Contact Deblocat',
-    requestTeamTitle: 'Ai nevoie de o echipă pentru firma ta?',
-    requestTeamDesc: 'Spune-ne de câți oameni ai nevoie și în ce țară. Ne ocupăm complet de selecție și verificare.',
-    sendRequest: 'Solicită Personal',
-    workerRegTitle: 'Ești muncitor sau specialist?',
-    workerRegDesc: 'Înregistrează-te gratuit în 2 minute și alege țările în care dorești să lucrezi.'
+    loadMore: 'Încarcă Mai Mulți Muncitori',
+    quickTitle: 'Ai Nevoie Rapid de o Echipă?',
+    quickSub: 'Spune-ne câți muncitori calificați sau necalificați cauți. Răspundem în 2 ore.',
+    compNamePh: 'Nume Firmă și Țara (ex: Construct SRL, Germania)',
+    compPhonePh: 'Email sau WhatsApp Firmă',
+    compNeedPh: 'ex: Căutăm 4 sudori TIG și 6 muncitori depozit de săptămâna viitoare...',
+    sendReqBtn: 'Trimite Cererea',
+    pricingTitle: 'Tarife Transparente pentru Firme',
+    pricingSub: 'Muncitorii se înscriu 100% gratuit. Firmele plătesc doar pentru deblocarea contactelor sau recrutare.',
+    p1Name: 'Deblocare 1 Contact',
+    p1Price: '19 €',
+    p1Period: '/ muncitor',
+    p1Desc: 'Număr direct de telefon & WhatsApp + detalii experiență și certificate pentru 1 candidat.',
+    p2Name: 'Abonament Nelimitat Firmă',
+    p2Price: '149 €',
+    p2Period: '/ lună',
+    p2Desc: 'Acces nelimitat la toți cei peste 340 de muncitori și candidați noi zilnic.',
+    p3Name: 'Recrutare Echipă la Cheie',
+    p3Price: 'La cerere',
+    p3Period: '/ angajat',
+    p3Desc: 'Selectăm, verificăm actele și organizăm plecarea pentru echipe de 3–50+ muncitori.',
+    selectPlanBtn: 'Activează Pachetul / Contact',
+    regModalTitle: 'Înscriere Muncitor (100% Gratuit)',
+    regModalSub: 'Alătură-te celor peste 340 de muncitori contactați direct de firme europene.',
+    fullNamePh: 'Nume și Prenume',
+    rolePh: 'Meserie (ex: Sudor MIG, Lucrător Depozit)',
+    phonePh: 'Număr de telefon WhatsApp',
+    submitWorkerBtn: 'Salvează Profilul',
+    unlockTitle: 'Deblocare Contact Candidat',
+    unlockSub: 'Pentru protecția datelor, numărul de telefon este disponibil exclusiv firmelor.',
+    payStripeBtn: 'Plătește Online cu Cardul (Acces Instant)',
+    orderWhatsappBtn: 'Cere Factură și Contact pe WhatsApp',
+    reqSentAlert: 'Cerere înregistrată! Te redirecționăm către echipa noastră...',
+    workerAddedAlert: 'Profil înregistrat! Ai fost adăugat în baza de date.'
+  },
+  de: {
+    brandSub: 'Europäisches Portal für Fachkräfte und Hilfsarbeiter',
+    heroBadge: 'Deutschland • Niederlande • Spanien • UK • EU',
+    heroTitle: 'Geprüfte Fachkräfte & Helfer in ganz Europa einstellen',
+    heroSub: 'Direkter Zugang zu über 340 geprüften Schweißern, Elektrikern, Bauarbeitern, Lagerhelfern und Erntehelfern – sofort einsatzbereit.',
+    ctaHire: 'Mitarbeiter finden',
+    ctaRegister: 'Als Arbeiter registrieren (Gratis)',
+    statWorkers: 'Registrierte Arbeiter',
+    statCountries: 'EU-Zielländer',
+    statSectors: 'Aktive Branchen',
+    tabWorkers: 'Mitarbeiter suchen',
+    tabPricing: 'Firmenpreise & Pakete',
+    tabAdmin: 'Anfragen & Dashboard',
+    filterAll: 'Alle Mitarbeiter',
+    filterSkilled: 'Fachkräfte',
+    filterUnskilled: 'Hilfsarbeiter',
+    allIndustries: 'Alle Branchen',
+    allCountries: 'Alle Zielländer',
+    searchPlaceholder: 'Beruf suchen (z.B. WIG-Schweißer, Lager, Elektriker)...',
+    showingText: 'Zeige',
+    ofText: 'von',
+    workersWord: 'Mitarbeitern',
+    skilledTag: 'Fachkraft',
+    unskilledTag: 'Helfer',
+    yearsExp: 'J. Erf.',
+    availNow: 'Sofort verfügbar',
+    availSoon: 'In 7 Tagen verfügbar',
+    unlockBtn: 'Kontakt freischalten',
+    loadMore: 'Mehr Mitarbeiter laden',
+    quickTitle: 'Schnell ein Team benötigt?',
+    quickSub: 'Teilen Sie uns Ihren Bedarf mit. Rückmeldung innerhalb von 2 Stunden.',
+    compNamePh: 'Firmenname & Land (z.B. Metallbau GmbH, Deutschland)',
+    compPhonePh: 'Firmen-E-Mail oder WhatsApp',
+    compNeedPh: 'z.B. Suche 4 WIG-Schweißer und 6 Lagerhelfer ab nächster Woche...',
+    sendReqBtn: 'Personal anfragen',
+    pricingTitle: 'Klare B2B-Preise für Unternehmen',
+    pricingSub: 'Für Arbeiter 100% kostenlos. Firmen zahlen nur für freigeschaltete Kontakte.',
+    p1Name: 'Einzelkontakt Freischaltung',
+    p1Price: '19 €',
+    p1Period: '/ Arbeiter',
+    p1Desc: 'Direkte Telefon- & WhatsApp-Nummer inkl. Qualifikationsnachweis.',
+    p2Name: 'Firmen-Flatrate',
+    p2Price: '149 €',
+    p2Period: '/ Monat',
+    p2Desc: 'Unbegrenzter Zugriff auf alle 340+ Arbeiterkontakte und Neuzugänge.',
+    p3Name: 'Komplett-Teamvermittlung',
+    p3Price: 'Individuell',
+    p3Period: '/ Einstellung',
+    p3Desc: 'Vorauswahl, Dokumentenprüfung und Anreiseorganisation für Teams.',
+    selectPlanBtn: 'Paket wählen / Kontakt',
+    regModalTitle: 'Arbeiter-Registrierung (Kostenlos)',
+    regModalSub: 'Schließen Sie sich über 340 Arbeitern in Europa an.',
+    fullNamePh: 'Vollständiger Name',
+    rolePh: 'Beruf / Tätigkeit (z.B. Schweißer, Lagerhelfer)',
+    phonePh: 'WhatsApp-Telefonnummer',
+    submitWorkerBtn: 'Profil erstellen',
+    unlockTitle: 'Kandidatenkontakt freischalten',
+    unlockSub: 'Kontaktdaten sind ausschließlich für verifizierte Unternehmen sichtbar.',
+    payStripeBtn: 'Online mit Karte zahlen',
+    orderWhatsappBtn: 'Rechnung & Kontakt per WhatsApp',
+    reqSentAlert: 'Anfrage gespeichert! Weiterleitung...',
+    workerAddedAlert: 'Profil erstellt! Sie sind jetzt gelistet.'
+  },
+  nl: {
+    brandSub: 'Europees Portaal voor Vakmensen en Ongeschoold Personeel',
+    heroBadge: 'Duitsland • Nederland • Spanje • VK • EU',
+    heroTitle: 'Huur Geverifieerde Vakmensen & Productiemedewerkers in Europa',
+    heroSub: 'Directe toegang tot 340+ gecontroleerde lassers, elektriciens, bouwvakkers, magazijnmedewerkers en landbouwpersoneel.',
+    ctaHire: 'Zoek Personeel',
+    ctaRegister: 'Inschrijven als Werknemer (Gratis)',
+    statWorkers: 'Geregistreerde Werknemers',
+    statCountries: 'EU-Bestemmingen',
+    statSectors: 'Actieve Sectoren',
+    tabWorkers: 'Personeel Vinden',
+    tabPricing: 'Bedrijfstarieven',
+    tabAdmin: 'Aanvragen & Dashboard',
+    filterAll: 'Alle Werknemers',
+    filterSkilled: 'Vakmensen',
+    filterUnskilled: 'Ongeschoold / Algemeen',
+    allIndustries: 'Alle Sectoren',
+    allCountries: 'Alle Landen',
+    searchPlaceholder: 'Zoek functie (bijv. TIG Lasser, Magazijn, Elektricien)...',
+    showingText: 'Toont',
+    ofText: 'van',
+    workersWord: 'werknemers',
+    skilledTag: 'Vakman',
+    unskilledTag: 'Algemeen',
+    yearsExp: 'jr. erv.',
+    availNow: 'Direct beschikbaar',
+    availSoon: 'Beschikbaar binnen 7 dagen',
+    unlockBtn: 'Contact Ontgrendelen',
+    loadMore: 'Meer Werknemers Laden',
+    quickTitle: 'Snel een Team Nodig?',
+    quickSub: 'Vertel ons hoeveel personeel u zoekt. Reactie binnen 2 uur.',
+    compNamePh: 'Bedrijfsnaam & Land (bijv. Metaal BV, Nederland)',
+    compPhonePh: 'Zakelijke E-mail of WhatsApp',
+    compNeedPh: 'bijv. 4 TIG-lassers en 6 magazijnmedewerkers nodig...',
+    sendReqBtn: 'Personeel Aanvragen',
+    pricingTitle: 'Transparante B2B-Tarieven voor Bedrijven',
+    pricingSub: 'Gratis voor werknemers. Bedrijven betalen alleen voor contacttoegang.',
+    p1Name: 'Enkel Contact Ontgrendelen',
+    p1Price: '€19',
+    p1Period: '/ werknemer',
+    p1Desc: 'Direct telefoon- & WhatsApp-nummer plus certificaten voor 1 kandidaat.',
+    p2Name: 'Onbeperkt Bedrijfspas',
+    p2Price: '€149',
+    p2Period: '/ maand',
+    p2Desc: 'Onbeperkte toegang tot alle 340+ werknemers en dagelijkse updates.',
+    p3Name: 'Complete Teamplaatsing',
+    p3Price: 'Op maat',
+    p3Period: '/ plaatsing',
+    p3Desc: 'Selectie, documentcontrole en transport voor teams van 3 tot 50+.',
+    selectPlanBtn: 'Pakket Kiezen / Contact',
+    regModalTitle: 'Werknemer Registratie (100% Gratis)',
+    regModalSub: 'Sluit u aan bij 340+ werknemers voor Europese bedrijven.',
+    fullNamePh: 'Volledige Naam',
+    rolePh: 'Beroep / Functie (bijv. Lasser, Orderpicker)',
+    phonePh: 'WhatsApp Telefoonnummer',
+    submitWorkerBtn: 'Profiel Aanmaken',
+    unlockTitle: 'Kandidaatcontact Ontgrendelen',
+    unlockSub: 'Contactgegevens zijn alleen beschikbaar voor bedrijven.',
+    payStripeBtn: 'Direct Online Betalen met Kaart',
+    orderWhatsappBtn: 'Factuur & Contact via WhatsApp',
+    reqSentAlert: 'Aanvraag opgeslagen! Doorsturen...',
+    workerAddedAlert: 'Profiel geregistreerd!'
+  },
+  es: {
+    brandSub: 'Portal Europeo de Trabajadores Cualificados y No Cualificados',
+    heroBadge: 'Alemania • Países Bajos • España • Reino Unido • UE',
+    heroTitle: 'Contrata Trabajadores Cualificados y Generales Verificados en Europa',
+    heroSub: 'Acceso directo a más de 340 soldadores, electricistas, albañiles, mozos de almacén y trabajadores agrícolas listos para empezar.',
+    ctaHire: 'Buscar Trabajadores',
+    ctaRegister: 'Registro Trabajador (Gratis)',
+    statWorkers: 'Trabajadores Inscritos',
+    statCountries: 'Destinos UE',
+    statSectors: 'Sectores Activos',
+    tabWorkers: 'Buscar Personal',
+    tabPricing: 'Planes para Empresas',
+    tabAdmin: 'Solicitudes y Panel',
+    filterAll: 'Todos',
+    filterSkilled: 'Cualificados',
+    filterUnskilled: 'No Cualificados',
+    allIndustries: 'Todos los Sectores',
+    allCountries: 'Todos los Países',
+    searchPlaceholder: 'Buscar puesto (ej. Soldador TIG, Almacén, Electricista)...',
+    showingText: 'Mostrando',
+    ofText: 'de',
+    workersWord: 'trabajadores',
+    skilledTag: 'Cualificado',
+    unskilledTag: 'General',
+    yearsExp: 'años exp.',
+    availNow: 'Disponibilidad Inmediata',
+    availSoon: 'Disponible en 7 días',
+    unlockBtn: 'Desbloquear Contacto',
+    loadMore: 'Cargar Más Trabajadores',
+    quickTitle: '¿Necesitas un Equipo Rápido?',
+    quickSub: 'Dinos cuántos trabajadores necesitas. Respondemos en 2 horas.',
+    compNamePh: 'Empresa y País (ej. Construcciones SL, España)',
+    compPhonePh: 'Email o WhatsApp de la Empresa',
+    compNeedPh: 'ej. Necesitamos 4 soldadores TIG y 6 operarios de almacén...',
+    sendReqBtn: 'Solicitar Personal',
+    pricingTitle: 'Tarifas Simples B2B para Empresas',
+    pricingSub: 'Registro 100% gratuito para trabajadores. Las empresas pagan por acceso.',
+    p1Name: 'Desbloquear 1 Contacto',
+    p1Price: '19 €',
+    p1Period: '/ trabajador',
+    p1Desc: 'Teléfono directo, WhatsApp y certificados verificados de 1 candidato.',
+    p2Name: 'Pase Ilimitado Empresa',
+    p2Price: '149 €',
+    p2Period: '/ mes',
+    p2Desc: 'Acceso ilimitado a los más de 340 trabajadores y nuevos perfiles diarios.',
+    p3Name: 'Selección de Equipos',
+    p3Price: 'A medida',
+    p3Period: '/ contratación',
+    p3Desc: 'Selección, verificación de documentos y logística para grupos.',
+    selectPlanBtn: 'Activar Plan / Contactar',
+    regModalTitle: 'Registro de Trabajador (100% Gratis)',
+    regModalSub: 'Únete a más de 340 trabajadores contratados en Europa.',
+    fullNamePh: 'Nombre Completo',
+    rolePh: 'Oficio / Puesto (ej. Soldador, Almacén)',
+    phonePh: 'Teléfono WhatsApp',
+    submitWorkerBtn: 'Crear Perfil',
+    unlockTitle: 'Desbloquear Contacto del Candidato',
+    unlockSub: 'Los datos de contacto son exclusivos para empresas registradas.',
+    payStripeBtn: 'Pagar Online con Tarjeta',
+    orderWhatsappBtn: 'Pedir Factura y Contacto por WhatsApp',
+    reqSentAlert: '¡Solicitud guardada! Redirigiendo...',
+    workerAddedAlert: '¡Perfil registrado en la base de datos!'
   }
 };
 
-export default function EuroWeldApp() {
-  const [lang, setLang] = useState('ro');
+export default function EuroWorkforcePortal() {
+  const [lang, setLang] = useState('en');
   const t = TRANSLATIONS[lang];
 
-  const { isAdmin: hookIsAdmin } = useAdmin();
+  const [workers, setWorkers] = useState(INITIAL_WORKERS);
+  const [leads, setLeads] = useState([]);
+  const [activeTab, setActiveTab] = useState('workers');
 
-  const [activeTab, setActiveTab] = useState('talent');
-  const [user, setUser] = useState(null);
-  const [profile, setProfile] = useState(null);
-  const [workers, setWorkers] = useState([]);
-  const [jobs, setJobs] = useState([]);
-  const [unlockedIds, setUnlockedIds] = useState([]);
+  // Filters
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [industryFilter, setIndustryFilter] = useState('ALL');
+  const [countryFilter, setCountryFilter] = useState('ALL');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [visibleCount, setVisibleCount] = useState(24);
 
-  const isAdmin = profile?.role === 'admin' || hookIsAdmin;
+  // Quick company form
+  const [compName, setCompName] = useState('');
+  const [compContact, setCompContact] = useState('');
+  const [compNeed, setCompNeed] = useState('');
 
-  // Filtre
-  const [selectedTrade, setSelectedTrade] = useState('');
-  const [selectedCountry, setSelectedCountry] = useState('');
+  // Modals
+  const [showWorkerModal, setShowWorkerModal] = useState(false);
+  const [unlockModalData, setUnlockModalData] = useState(null);
 
-  // Modal Auth
-  const [showAuthModal, setShowAuthModal] = useState(false);
-  const [isSignUp, setIsSignUp] = useState(true);
-  const [authRole, setAuthRole] = useState('worker');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [fullName, setFullName] = useState('');
-  const [companyName, setCompanyName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [authMessage, setAuthMessage] = useState('');
-
-  // Formular Profil Muncitor
-  const [tradeCategory, setTradeCategory] = useState(TRADES[0]);
-  const [specialization, setSpecialization] = useState('');
-  const [expYears, setExpYears] = useState(3);
-  const [certifications, setCertifications] = useState('');
-  const [preferredCountries, setPreferredCountries] = useState(['Italy', 'United Kingdom']);
-  const [bio, setBio] = useState('');
-  const [saveMsg, setSaveMsg] = useState('');
-
-  // Formular Postare Job (Firmă)
-  const [jobTitle, setJobTitle] = useState('');
-  const [jobTrade, setJobTrade] = useState(TRADES[0]);
-  const [jobCountry, setJobCountry] = useState('Italy');
-  const [jobCity, setJobCity] = useState('');
-  const [jobSalary, setJobSalary] = useState('');
-  const [jobDesc, setJobDesc] = useState('');
-
-  // Formular Lead Rapid (Firmă -> Recrutor)
-  const [leadCompany, setLeadCompany] = useState('');
-  const [leadContact, setLeadContact] = useState('');
-  const [leadDetails, setLeadDetails] = useState('');
-  const [leadSent, setLeadSent] = useState(false);
+  // New worker form
+  const [wName, setWName] = useState('');
+  const [wRole, setWRole] = useState('');
+  const [wCategory, setWCategory] = useState('skilled');
+  const [wIndustry, setWIndustry] = useState('Welding & Metal');
+  const [wCountry, setWCountry] = useState('Germany');
+  const [wPhone, setWPhone] = useState('');
 
   useEffect(() => {
-    checkUser();
-    fetchWorkers();
-    fetchJobs();
+    try {
+      const savedWorkers = JSON.parse(localStorage.getItem('ew_custom_workers') || '[]');
+      const savedLeads = JSON.parse(localStorage.getItem('ew_company_leads') || '[]');
+      if (savedWorkers.length > 0) setWorkers([...savedWorkers, ...INITIAL_WORKERS]);
+      if (savedLeads.length > 0) setLeads(savedLeads);
+    } catch (e) {
+      // Ignore storage errors
+    }
   }, []);
 
-  async function checkUser() {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (session?.user) {
-      setUser(session.user);
-      loadUserProfile(session.user.id);
-    }
-  }
-
-  async function loadUserProfile(userId) {
-    const { data } = await supabase.from('profiles').select('*').eq('id', userId).single();
-    if (data) {
-      setProfile(data);
-      setFullName(data.full_name || '');
-      setCompanyName(data.company_name || '');
-      setPhone(data.phone || '');
-      setTradeCategory(data.trade_category || TRADES[0]);
-      setSpecialization(data.specialization || '');
-      setExpYears(data.experience_years || 0);
-      setCertifications(data.certifications || '');
-      setPreferredCountries(data.preferred_countries || ['Italy']);
-      setBio(data.bio || '');
-
-      if (data.role === 'company') {
-        const { data: unlocked } = await supabase
-          .from('unlocked_profiles')
-          .select('worker_id')
-          .eq('company_id', userId);
-        if (unlocked) setUnlockedIds(unlocked.map((u) => u.worker_id));
+  const filteredWorkers = useMemo(() => {
+    return workers.filter((w) => {
+      if (categoryFilter !== 'all' && w.category !== categoryFilter) return false;
+      if (industryFilter !== 'ALL' && w.industry !== industryFilter) return false;
+      if (countryFilter !== 'ALL' && w.country !== countryFilter) return false;
+      if (searchTerm.trim() !== '') {
+        const q = searchTerm.toLowerCase();
+        const matchRole = w.role.toLowerCase().includes(q);
+        const matchName = w.name.toLowerCase().includes(q);
+        const matchCert = w.certification.toLowerCase().includes(q);
+        if (!matchRole && !matchName && !matchCert) return false;
       }
-    }
-  }
-
-  async function fetchWorkers() {
-    const { data } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('role', 'worker')
-      .order('is_verified', { ascending: false })
-      .order('created_at', { ascending: false });
-    if (data) setWorkers(data);
-  }
-
-  async function fetchJobs() {
-    const { data } = await supabase
-      .from('jobs')
-      .select('*, profiles(company_name)')
-      .eq('is_active', true)
-      .order('created_at', { ascending: false });
-    if (data) setJobs(data);
-  }
-
-  async function handleAuth(e) {
-    e.preventDefault();
-    setAuthMessage('');
-
-    if (isSignUp) {
-      const { data, error } = await supabase.auth.signUp({ email, password });
-      if (error) {
-        setAuthMessage(error.message);
-        return;
-      }
-      if (data.user) {
-        await supabase.from('profiles').insert({
-          id: data.user.id,
-          role: authRole,
-          email,
-          full_name: fullName,
-          company_name: authRole === 'company' ? companyName : null,
-          phone,
-          trade_category: authRole === 'worker' ? TRADES[0] : null,
-          preferred_countries: ['Italy', 'United Kingdom']
-        });
-        setUser(data.user);
-        await loadUserProfile(data.user.id);
-        fetchWorkers();
-        setShowAuthModal(false);
-        setActiveTab('dashboard');
-      }
-    } else {
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) {
-        setAuthMessage(error.message);
-        return;
-      }
-      if (data.user) {
-        setUser(data.user);
-        await loadUserProfile(data.user.id);
-        setShowAuthModal(false);
-        setActiveTab('dashboard');
-      }
-    }
-  }
-
-  async function handleLogout() {
-    await supabase.auth.signOut();
-    setUser(null);
-    setProfile(null);
-    setActiveTab('talent');
-  }
-
-  async function handleSaveWorkerProfile(e) {
-    e.preventDefault();
-    if (!user) return;
-    const { error } = await supabase
-      .from('profiles')
-      .update({
-        full_name: fullName,
-        phone,
-        trade_category: tradeCategory,
-        specialization,
-        experience_years: Number(expYears),
-        certifications,
-        preferred_countries: preferredCountries,
-        bio
-      })
-      .eq('id', user.id);
-
-    if (!error) {
-      setSaveMsg('Profile updated successfully!');
-      fetchWorkers();
-      setTimeout(() => setSaveMsg(''), 3000);
-    }
-  }
-
-  async function handlePostJob(e) {
-    e.preventDefault();
-    if (!user) return;
-    const { error } = await supabase.from('jobs').insert({
-      company_id: user.id,
-      title: jobTitle,
-      trade_category: jobTrade,
-      country: jobCountry,
-      city: jobCity,
-      salary_range: jobSalary,
-      description: jobDesc
+      return true;
     });
-    if (!error) {
-      setJobTitle('');
-      setJobCity('');
-      setJobSalary('');
-      setJobDesc('');
-      fetchJobs();
-      setActiveTab('jobs');
-    }
-  }
+  }, [workers, categoryFilter, industryFilter, countryFilter, searchTerm]);
 
-  async function handleDeleteJob(jobId) {
-    if (!isAdmin) return;
-    await supabase.from('jobs').delete().eq('id', jobId);
-    fetchJobs();
-  }
+  const handleQuickCompanySubmit = (e) => {
+    e.preventDefault();
+    if (!compName || !compContact) return;
+    const newLead = {
+      id: `LEAD-${Date.now()}`,
+      company: compName,
+      contact: compContact,
+      details: compNeed,
+      date: new Date().toLocaleDateString()
+    };
+    const updated = [newLead, ...leads];
+    setLeads(updated);
+    localStorage.setItem('ew_company_leads', JSON.stringify(updated));
 
-  async function handleApplyJob(jobId) {
-    if (!user) {
-      setAuthRole('worker');
-      setShowAuthModal(true);
-      return;
-    }
-    const { error } = await supabase.from('applications').insert({
-      job_id: jobId,
-      worker_id: user.id
-    });
-    if (error) {
-      alert('You already applied to this job or need a worker profile.');
-    } else {
-      alert('Application sent! Our recruitment team will review your profile.');
-    }
-  }
+    const msg = encodeURIComponent(
+      `New Company Request:\nCompany: ${compName}\nContact: ${compContact}\nNeed: ${compNeed}`
+    );
+    setCompName('');
+    setCompContact('');
+    setCompNeed('');
+    alert(t.reqSentAlert);
+    window.open(`https://wa.me/${OWNER_WHATSAPP}?text=${msg}`, '_blank');
+  };
 
-  async function handleToggleVerify(workerId, currentStatus) {
-    await supabase.from('profiles').update({ is_verified: !currentStatus }).eq('id', workerId);
-    fetchWorkers();
-  }
+  const handleAddWorker = (e) => {
+    e.preventDefault();
+    if (!wName || !wRole || !wPhone) return;
+    const parts = wName.trim().split(' ');
+    const shortName = parts.length > 1 ? `${parts[0]} ${parts[1].charAt(0)}.` : wName;
+    const newWorker = {
+      id: `W-${3000 + workers.length}`,
+      name: shortName,
+      role: wRole,
+      category: wCategory,
+      industry: wIndustry,
+      certification: wCategory === 'skilled' ? 'Verified Trade' : 'EU Work Ready',
+      country: wCountry,
+      languages: [lang.toUpperCase(), 'EN'],
+      experience: wCategory === 'skilled' ? 4 : 2,
+      immediate: true,
+      maskedPhone: `${wPhone.slice(0, 6)} *** ***`,
+      realPhone: wPhone
+    };
+    const updatedAll = [newWorker, ...workers];
+    setWorkers(updatedAll);
+    const customOnly = updatedAll.filter((item) => item.realPhone);
+    localStorage.setItem('ew_custom_workers', JSON.stringify(customOnly));
 
-  function toggleCountrySelection(country) {
-    if (preferredCountries.includes(country)) {
-      setPreferredCountries(preferredCountries.filter((c) => c !== country));
-    } else {
-      setPreferredCountries([...preferredCountries, country]);
-    }
-  }
+    setWName('');
+    setWRole('');
+    setWPhone('');
+    setShowWorkerModal(false);
+    alert(t.workerAddedAlert);
+  };
 
-  const filteredWorkers = workers.filter((w) => {
-    const matchTrade = !selectedTrade || w.trade_category === selectedTrade;
-    const matchCountry =
-      !selectedCountry || (w.preferred_countries && w.preferred_countries.includes(selectedCountry));
-    return matchTrade && matchCountry;
-  });
+  const openWhatsAppForUnlock = (itemTitle, priceLabel) => {
+    const msg = encodeURIComponent(
+      `Hello! Our company wants to unlock / activate: ${itemTitle} (${priceLabel}). Please send payment details.`
+    );
+    window.open(`https://wa.me/${OWNER_WHATSAPP}?text=${msg}`, '_blank');
+  };
 
   return (
-    <div className="min-h-screen flex flex-col">
-      {/* NAVBAR */}
+    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans">
+      {/* TOP HEADER */}
       <header className="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-40">
-        <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-2 cursor-pointer" onClick={() => setActiveTab('talent')}>
-            <div className="bg-amber-500 text-slate-950 p-2 rounded-lg font-bold">
-              <Wrench className="w-6 h-6" />
+        <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-amber-500 text-slate-950 font-extrabold flex items-center justify-center text-lg">
+              EW
             </div>
             <div>
-              <span className="text-xl font-extrabold tracking-tight">
-                EURO<span className="text-amber-400">WELD</span> & TRADES
-              </span>
-              <p className="text-xs text-slate-400 hidden sm:block">{t.brandSub}</p>
+              <div className="font-bold tracking-wide text-lg leading-tight">
+                EUROWORKFORCE <span className="text-amber-400">PRO</span>
+              </div>
+              <div className="text-xs text-slate-400">{t.brandSub}</div>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            {/* Selector Limbă */}
-            <div className="flex bg-slate-800 rounded-lg p-1 text-xs font-semibold">
-              {['en', 'it', 'ro'].map((code) => (
-                <button
-                  key={code}
-                  onClick={() => setLang(code)}
-                  className={`px-2.5 py-1 rounded uppercase transition ${
-                    lang === code ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:text-white'
-                  }`}
-                >
-                  {code}
-                </button>
-              ))}
-            </div>
-
-            {user ? (
-              <div className="flex items-center gap-2">
-                {isAdmin && (
-                  <button
-                    onClick={() => setActiveTab('admin')}
-                    className="bg-amber-500 hover:bg-amber-400 text-slate-950 px-3 py-2 rounded-lg text-xs font-extrabold flex items-center gap-1"
-                  >
-                    <ShieldAlert className="w-4 h-4" />
-                    <span>ADMIN</span>
-                  </button>
-                )}
-                <button
-                  onClick={() => setActiveTab('dashboard')}
-                  className="bg-slate-800 hover:bg-slate-700 px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5"
-                >
-                  <UserCheck className="w-4 h-4 text-amber-400" />
-                  <span>{t.tabDashboard}</span>
-                </button>
-                <button
-                  onClick={handleLogout}
-                  className="bg-red-600/20 hover:bg-red-600/30 text-red-300 px-3 py-2 rounded-lg text-sm"
-                  title={t.btnLogout}
-                >
-                  <LogOut className="w-4 h-4" />
-                </button>
-              </div>
-            ) : (
+          {/* 5 LANGUAGE SWITCHER */}
+          <div className="flex items-center gap-1 bg-slate-800 p-1 rounded-lg">
+            {['en', 'ro', 'de', 'nl', 'es'].map((code) => (
               <button
-                onClick={() => setShowAuthModal(true)}
-                className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-4 py-2 rounded-lg text-sm transition"
+                key={code}
+                onClick={() => setLang(code)}
+                className={`px-2.5 py-1 rounded text-xs font-bold uppercase transition ${
+                  lang === code
+                    ? 'bg-amber-500 text-slate-950'
+                    : 'text-slate-300 hover:text-white'
+                }`}
               >
-                {t.btnAuth}
+                {code}
               </button>
-            )}
+            ))}
           </div>
         </div>
       </header>
 
       {/* HERO SECTION */}
       <section className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white py-12 px-4">
-        <div className="max-w-7xl mx-auto grid md:grid-cols-3 gap-8 items-center">
-          <div className="md:col-span-2 space-y-4">
-            <div className="inline-flex items-center gap-2 bg-amber-500/10 border border-amber-500/30 text-amber-300 px-3 py-1 rounded-full text-xs font-semibold">
-              <ShieldCheck className="w-4 h-4" />
-              <span>Italy • United Kingdom • Germany • Netherlands • EU</span>
+        <div className="max-w-7xl mx-auto grid lg:grid-cols-12 gap-8 items-center">
+          <div className="lg:col-span-7 space-y-5">
+            <span className="inline-block px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-semibold">
+              {t.heroBadge}
+            </span>
+            <h1 className="text-3xl sm:text-5xl font-extrabold leading-tight">
+              {t.heroTitle}
+            </h1>
+            <p className="text-slate-300 text-base sm:text-lg max-w-2xl">
+              {t.heroSub}
+            </p>
+
+            <div className="flex flex-wrap gap-3 pt-1">
+              <button
+                onClick={() => setActiveTab('pricing')}
+                className="px-5 py-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition cursor-pointer"
+              >
+                {t.ctaHire}
+              </button>
+              <button
+                onClick={() => setShowWorkerModal(true)}
+                className="px-5 py-3 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-semibold text-sm border border-slate-600 transition cursor-pointer"
+              >
+                {t.ctaRegister}
+              </button>
             </div>
-            <h1 className="text-3xl md:text-5xl font-extrabold leading-tight">{t.heroTitle}</h1>
-            <p className="text-slate-300 text-base md:text-lg max-w-2xl">{t.heroDesc}</p>
-            <div className="flex flex-wrap gap-3 pt-2">
-              <button
-                onClick={() => {
-                  setAuthRole('worker');
-                  setIsSignUp(true);
-                  setShowAuthModal(true);
-                }}
-                className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-5 py-3 rounded-xl text-sm flex items-center gap-2"
-              >
-                <Users className="w-4 h-4" />
-                <span>{t.workerRegTitle}</span>
-              </button>
-              <button
-                onClick={() => {
-                  setAuthRole('company');
-                  setIsSignUp(true);
-                  setShowAuthModal(true);
-                }}
-                className="bg-white/10 hover:bg-white/20 text-white font-semibold px-5 py-3 rounded-xl text-sm flex items-center gap-2 border border-white/15"
-              >
-                <Building2 className="w-4 h-4" />
-                <span>{t.requestTeamTitle}</span>
-              </button>
+
+            {/* LIVE COUNTERS */}
+            <div className="grid grid-cols-3 gap-4 pt-4 border-t border-slate-700/80 max-w-lg">
+              <div>
+                <div className="text-2xl sm:text-3xl font-extrabold text-amber-400">
+                  {workers.length}+
+                </div>
+                <div className="text-xs text-slate-400">{t.statWorkers}</div>
+              </div>
+              <div>
+                <div className="text-2xl sm:text-3xl font-extrabold text-white">6</div>
+                <div className="text-xs text-slate-400">{t.statCountries}</div>
+              </div>
+              <div>
+                <div className="text-2xl sm:text-3xl font-extrabold text-white">5</div>
+                <div className="text-xs text-slate-400">{t.statSectors}</div>
+              </div>
             </div>
           </div>
 
-          {/* CARD CERERE RAPIDĂ FIRME */}
-          <div className="bg-slate-800/90 border border-slate-700 p-5 rounded-2xl shadow-xl">
-            <h3 className="font-bold text-lg text-amber-400 mb-1">{t.requestTeamTitle}</h3>
-            <p className="text-xs text-slate-300 mb-4">{t.requestTeamDesc}</p>
-            {leadSent ? (
-              <div className="bg-emerald-500/20 border border-emerald-500/40 text-emerald-200 p-4 rounded-xl text-sm">
-                Thank you! Our recruitment specialist will contact you within 2 hours in English or Italian.
-              </div>
-            ) : (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  setLeadSent(true);
-                }}
-                className="space-y-3"
+          {/* COMPANY LEAD FORM */}
+          <div className="lg:col-span-5 bg-slate-800/90 border border-slate-700 rounded-2xl p-6 shadow-xl">
+            <h2 className="text-xl font-bold text-amber-400">{t.quickTitle}</h2>
+            <p className="text-xs text-slate-300 mt-1 mb-4">{t.quickSub}</p>
+            <form onSubmit={handleQuickCompanySubmit} className="space-y-3">
+              <input
+                type="text"
+                required
+                value={compName}
+                onChange={(e) => setCompName(e.target.value)}
+                placeholder={t.compNamePh}
+                className="w-full px-3.5 py-2.5 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-amber-500"
+              />
+              <input
+                type="text"
+                required
+                value={compContact}
+                onChange={(e) => setCompContact(e.target.value)}
+                placeholder={t.compPhonePh}
+                className="w-full px-3.5 py-2.5 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-amber-500"
+              />
+              <textarea
+                rows={3}
+                value={compNeed}
+                onChange={(e) => setCompNeed(e.target.value)}
+                placeholder={t.compNeedPh}
+                className="w-full px-3.5 py-2.5 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-amber-500"
+              />
+              <button
+                type="submit"
+                className="w-full py-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition cursor-pointer"
               >
-                <input
-                  type="text"
-                  required
-                  placeholder="Company Name & Country (e.g. Rossi SRL, Italy)"
-                  value={leadCompany}
-                  onChange={(e) => setLeadCompany(e.target.value)}
-                  className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"
-                />
-                <input
-                  type="text"
-                  required
-                  placeholder="Email or WhatsApp Phone"
-                  value={leadContact}
-                  onChange={(e) => setLeadContact(e.target.value)}
-                  className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"
-                />
-                <textarea
-                  required
-                  rows={2}
-                  placeholder="e.g. Need 4 TIG Welders and 2 Electricians starting next month..."
-                  value={leadDetails}
-                  onChange={(e) => setLeadDetails(e.target.value)}
-                  className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"
-                />
-                <button
-                  type="submit"
-                  className="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-2.5 rounded-lg text-sm flex items-center justify-center gap-2"
-                >
-                  <Send className="w-4 h-4" />
-                  <span>{t.sendRequest}</span>
-                </button>
-              </form>
-            )}
+                {t.sendReqBtn}
+              </button>
+            </form>
           </div>
         </div>
       </section>
 
       {/* NAVIGATION TABS */}
       <div className="bg-white border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 flex flex-wrap gap-6">
+        <div className="max-w-7xl mx-auto px-4 flex flex-wrap gap-2 py-3">
           <button
-            onClick={() => setActiveTab('talent')}
-            className={`py-4 font-semibold text-sm border-b-2 flex items-center gap-2 ${
-              activeTab === 'talent'
-                ? 'border-amber-500 text-slate-900'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
+            onClick={() => setActiveTab('workers')}
+            className={`px-4 py-2 rounded-lg text-sm font-bold transition cursor-pointer ${
+              activeTab === 'workers'
+                ? 'bg-slate-900 text-white'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
-            <Users className="w-4 h-4" />
-            <span>{t.tabTalent} ({workers.length})</span>
+            {t.tabWorkers} ({workers.length})
           </button>
           <button
-            onClick={() => setActiveTab('jobs')}
-            className={`py-4 font-semibold text-sm border-b-2 flex items-center gap-2 ${
-              activeTab === 'jobs'
-                ? 'border-amber-500 text-slate-900'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
+            onClick={() => setActiveTab('pricing')}
+            className={`px-4 py-2 rounded-lg text-sm font-bold transition cursor-pointer ${
+              activeTab === 'pricing'
+                ? 'bg-amber-500 text-slate-950'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
-            <Briefcase className="w-4 h-4" />
-            <span>{t.tabJobs} ({jobs.length})</span>
+            {t.tabPricing}
           </button>
-          {user && (
-            <button
-              onClick={() => setActiveTab('dashboard')}
-              className={`py-4 font-semibold text-sm border-b-2 flex items-center gap-2 ${
-                activeTab === 'dashboard'
-                  ? 'border-amber-500 text-slate-900'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              <UserCheck className="w-4 h-4" />
-              <span>{t.tabDashboard}</span>
-            </button>
-          )}
-          {isAdmin && (
-            <button
-              onClick={() => setActiveTab('admin')}
-              className={`py-4 font-bold text-sm border-b-2 flex items-center gap-2 ${
-                activeTab === 'admin'
-                  ? 'border-amber-500 text-amber-600'
-                  : 'border-transparent text-amber-600/80 hover:text-amber-700'
-              }`}
-            >
-              <ShieldAlert className="w-4 h-4" />
-              <span>{t.tabAdmin}</span>
-            </button>
-          )}
+          <button
+            onClick={() => setActiveTab('admin')}
+            className={`px-4 py-2 rounded-lg text-sm font-bold transition cursor-pointer ${
+              activeTab === 'admin'
+                ? 'bg-slate-900 text-white'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            }`}
+          >
+            {t.tabAdmin} ({leads.length})
+          </button>
         </div>
       </div>
 
       {/* MAIN CONTENT */}
-      <main className="max-w-7xl mx-auto px-4 py-8 flex-1 w-full">
-        {/* TAB 1: CATALOG CANDIDAȚI */}
-        {activeTab === 'talent' && (
+      <main className="max-w-7xl mx-auto px-4 py-8">
+        {activeTab === 'workers' && (
           <div className="space-y-6">
-            <div className="bg-white p-4 rounded-xl border border-slate-200 flex flex-wrap gap-4 items-center">
-              <div className="flex items-center gap-2 text-slate-500 text-sm font-medium">
-                <Search className="w-4 h-4" />
-                <span>Filter:</span>
-              </div>
-              <select
-                value={selectedTrade}
-                onChange={(e) => setSelectedTrade(e.target.value)}
-                className="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
-              >
-                <option value="">{t.filterTrade}</option>
-                {TRADES.map((tr) => (
-                  <option key={tr} value={tr}>{tr}</option>
-                ))}
-              </select>
-
-              <select
-                value={selectedCountry}
-                onChange={(e) => setSelectedCountry(e.target.value)}
-                className="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
-              >
-                <option value="">{t.filterCountry}</option>
-                {COUNTRIES.map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
-            </div>
-
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredWorkers.map((w) => {
-                const isUnlocked = isAdmin || unlockedIds.includes(w.id) || user?.id === w.id;
-                const displayName = isUnlocked
-                  ? w.full_name || 'Candidate'
-                  : `${(w.full_name || 'Specialist').split(' ')[0]} #${w.id.slice(0, 4).toUpperCase()}`;
-
-                return (
-                  <div
-                    key={w.id}
-                    className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between"
+            {/* FILTER BAR */}
+            <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-4">
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { id: 'all', label: t.filterAll },
+                  { id: 'skilled', label: t.filterSkilled },
+                  { id: 'unskilled', label: t.filterUnskilled }
+                ].map((btn) => (
+                  <button
+                    key={btn.id}
+                    onClick={() => {
+                      setCategoryFilter(btn.id);
+                      setVisibleCount(24);
+                    }}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition cursor-pointer ${
+                      categoryFilter === btn.id
+                        ? 'bg-amber-500 text-slate-950'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    }`}
                   >
-                    <div>
-                      <div className="flex items-start justify-between gap-2 mb-3">
-                        <div>
-                          <span className="text-xs font-bold uppercase tracking-wider text-amber-600">
-                            {w.trade_category || 'Skilled Trade'}
-                          </span>
-                          <h3 className="text-lg font-bold text-slate-900">{displayName}</h3>
-                        </div>
-                        {w.is_verified ? (
-                          <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 text-xs font-semibold px-2.5 py-1 rounded-full">
-                            <CheckCircle className="w-3.5 h-3.5" />
-                            {t.verifiedBadge}
-                          </span>
-                        ) : (
-                          <span className="bg-slate-100 text-slate-600 text-xs px-2.5 py-1 rounded-full">
-                            {t.unverifiedBadge}
-                          </span>
-                        )}
-                      </div>
-
-                      <p className="text-sm font-medium text-slate-700 mb-2">
-                        {w.specialization || 'General Specialist'} •{' '}
-                        <span className="text-slate-500">
-                          {w.experience_years || 0} {t.yearsExp}
-                        </span>
-                      </p>
-
-                      {w.certifications && (
-                        <p className="text-xs bg-slate-100 text-slate-700 px-2.5 py-1.5 rounded-lg mb-3">
-                          <strong>Certificates:</strong> {w.certifications}
-                        </p>
-                      )}
-
-                      {w.bio && <p className="text-sm text-slate-600 mb-4 line-clamp-3">{w.bio}</p>}
-
-                      <div className="mb-4">
-                        <p className="text-xs text-slate-400 mb-1 flex items-center gap-1">
-                          <Globe className="w-3.5 h-3.5" /> Target Countries:
-                        </p>
-                        <div className="flex flex-wrap gap-1.5">
-                          {(w.preferred_countries || []).map((c) => (
-                            <span
-                              key={c}
-                              className="bg-blue-50 text-blue-700 text-xs font-medium px-2 py-0.5 rounded"
-                            >
-                              {c}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="pt-3 border-t border-slate-100">
-                      {isUnlocked ? (
-                        <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs space-y-1">
-                          <p className="font-bold text-emerald-900 flex items-center gap-1">
-                            <Unlock className="w-3.5 h-3.5" /> {t.unlockedLabel}
-                          </p>
-                          <p className="text-emerald-800">Phone: {w.phone || 'Not provided'}</p>
-                          <p className="text-emerald-800">Email: {w.email}</p>
-                        </div>
-                      ) : (
-                        <button
-                          onClick={() =>
-                            alert(
-                              'To unlock direct contact details or hire this candidate, contact our recruitment desk or activate a Company Plan.'
-                            )
-                          }
-                          className="w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold py-2.5 rounded-xl text-xs flex items-center justify-center gap-2"
-                        >
-                          <Lock className="w-3.5 h-3.5 text-amber-400" />
-                          <span>{t.unlockBtn}</span>
-                        </button>
-                      )}
-
-                      {isAdmin && (
-                        <button
-                          onClick={() => handleToggleVerify(w.id, w.is_verified)}
-                          className="mt-2 w-full bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold py-1.5 rounded-lg text-xs"
-                        >
-                          {w.is_verified ? 'Admin: Revoke Verification' : 'Admin: Mark as Verified'}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* TAB 2: LOCURI DE MUNCĂ */}
-        {activeTab === 'jobs' && (
-          <div className="space-y-4">
-            {jobs.length === 0 ? (
-              <div className="bg-white p-8 rounded-2xl border border-slate-200 text-center text-slate-500">
-                No active job offers yet. Companies can post jobs from their Dashboard.
+                    {btn.label}
+                  </button>
+                ))}
               </div>
-            ) : (
-              jobs.map((job) => (
-                <div
-                  key={job.id}
-                  className="bg-white p-6 rounded-2xl border border-slate-200 flex flex-col md:flex-row justify-between gap-4 items-start md:items-center"
+
+              <div className="grid sm:grid-cols-3 gap-3">
+                <input
+                  type="text"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  placeholder={t.searchPlaceholder}
+                  className="px-3.5 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:border-amber-500"
+                />
+                <select
+                  value={industryFilter}
+                  onChange={(e) => setIndustryFilter(e.target.value)}
+                  className="px-3.5 py-2 rounded-lg border border-slate-300 text-sm bg-white"
                 >
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="bg-amber-100 text-amber-900 text-xs font-bold px-2.5 py-0.5 rounded">
-                        {job.trade_category}
-                      </span>
-                      <span className="text-xs font-semibold text-slate-500">
-                        {job.country} {job.city ? `• ${job.city}` : ''}
+                  <option value="ALL">{t.allIndustries}</option>
+                  <option value="Welding & Metal">Welding & Metal</option>
+                  <option value="Construction">Construction</option>
+                  <option value="Electrical & Tech">Electrical & Tech</option>
+                  <option value="Logistics & Drivers">Logistics & Drivers</option>
+                  <option value="Agriculture & Food">Agriculture & Food</option>
+                  <option value="Hospitality & Care">Hospitality & Care</option>
+                </select>
+                <select
+                  value={countryFilter}
+                  onChange={(e) => setCountryFilter(e.target.value)}
+                  className="px-3.5 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+                >
+                  <option value="ALL">{t.allCountries}</option>
+                  <option value="Germany">Germany</option>
+                  <option value="Netherlands">Netherlands</option>
+                  <option value="Spain">Spain</option>
+                  <option value="United Kingdom">United Kingdom</option>
+                  <option value="Italy">Italy</option>
+                  <option value="Belgium">Belgium</option>
+                </select>
+              </div>
+
+              <div className="text-xs text-slate-500 font-medium">
+                {t.showingText} {Math.min(visibleCount, filteredWorkers.length)} {t.ofText}{' '}
+                <span className="font-bold text-slate-900">{filteredWorkers.length}</span>{' '}
+                {t.workersWord}
+              </div>
+            </div>
+
+            {/* WORKER CARDS GRID */}
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filteredWorkers.slice(0, visibleCount).map((worker) => (
+                <div
+                  key={worker.id}
+                  className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="text-xs font-mono text-slate-400">{worker.id}</span>
+                        <h3 className="font-bold text-base text-slate-900">{worker.name}</h3>
+                      </div>
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                          worker.category === 'skilled'
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-blue-100 text-blue-800'
+                        }`}
+                      >
+                        {worker.category === 'skilled' ? t.skilledTag : t.unskilledTag}
                       </span>
                     </div>
-                    <h3 className="text-xl font-bold text-slate-900">{job.title}</h3>
-                    <p className="text-sm text-slate-600">{job.description}</p>
-                    {job.salary_range && (
-                      <p className="text-sm font-semibold text-emerald-700">Salary: {job.salary_range}</p>
-                    )}
+
+                    <div className="mt-2 font-semibold text-sm text-slate-800">
+                      {worker.role}
+                    </div>
+
+                    <div className="mt-3 space-y-1.5 text-xs text-slate-600">
+                      <div>
+                        <strong>Sector:</strong> {worker.industry} • {worker.experience}{' '}
+                        {t.yearsExp}
+                      </div>
+                      <div>
+                        <strong>Cert:</strong> {worker.certification}
+                      </div>
+                      <div>
+                        <strong>Target:</strong> {worker.country} ({worker.languages.join(', ')})
+                      </div>
+                      <div className="text-emerald-600 font-semibold">
+                        ● {worker.immediate ? t.availNow : t.availSoon}
+                      </div>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
+
+                  <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <span className="text-xs font-mono text-slate-400">
+                      {worker.maskedPhone}
+                    </span>
                     <button
-                      onClick={() => handleApplyJob(job.id)}
-                      className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-5 py-2.5 rounded-xl text-sm"
+                      onClick={() =>
+                        setUnlockModalData({
+                          title: `${worker.name} - ${worker.role} (${worker.id})`,
+                          price: '€19'
+                        })
+                      }
+                      className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-amber-500 hover:text-slate-950 text-white text-xs font-bold transition cursor-pointer"
                     >
-                      Apply Now
+                      {t.unlockBtn}
                     </button>
-                    {isAdmin && (
-                      <button
-                        onClick={() => handleDeleteJob(job.id)}
-                        className="bg-red-100 hover:bg-red-200 text-red-700 p-2.5 rounded-xl"
-                        title="Admin: Șterge anunț"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    )}
                   </div>
                 </div>
-              ))
+              ))}
+            </div>
+
+            {visibleCount < filteredWorkers.length && (
+              <div className="text-center pt-4">
+                <button
+                  onClick={() => setVisibleCount((prev) => prev + 30)}
+                  className="px-6 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold cursor-pointer"
+                >
+                  {t.loadMore} (+30)
+                </button>
+              </div>
             )}
           </div>
         )}
 
-        {/* TAB 3: DASHBOARD UTILIZATOR */}
-        {activeTab === 'dashboard' && profile && (
-          <div className="max-w-3xl mx-auto bg-white p-6 md:p-8 rounded-2xl border border-slate-200 shadow-sm">
-            {profile.role === 'worker' || profile.role === 'admin' ? (
-              <form onSubmit={handleSaveWorkerProfile} className="space-y-5">
-                <div className="border-b border-
+        {/* PRICING TAB FOR COMPANIES */}
+        {activeTab === 'pricing' && (
+          <div className="space-y-8">
+            <div className="text-center max-w-2xl mx-auto">
+              <h2 className="text-2xl sm:text-3xl font-extrabold">{t.pricingTitle}</h2>
+              <p className="text-slate-600 text-sm mt-2">{t.pricingSub}</p>
+            </div>
+
+            <div className="grid md:grid-cols-3 gap-6">
+              {[
+                { name: t.p1Name, price: t.p1Price, period: t.p1Period, desc: t.p1Desc, featured: false },
+                { name: t.p2Name, price: t.p2Price, period: t.p2Period, desc: t.p2Desc, featured: true },
+                { name: t.p3Name, price: t.p3Price, period: t.p3Period, desc: t.p3Desc, featured: false }
+              ].map((plan, idx) => (
+                <div
+                  key={idx}
+                  className={`rounded-2xl p-6 flex flex-col justify-between ${
+                    plan.featured
+                      ? 'bg-slate-900 text-white ring-2 ring-amber-500 shadow-xl'
+                      : 'bg-white border border-slate-200 text-slate-900 shadow-sm'
+                  }`}
+                >
+                  <div>
+                    <h3 className="text-lg font-bold">{plan.name}</h3>
+                    <div className="mt-4 flex items-baseline gap-1">
+                      <span className="text-4xl font-extrabold text-amber-500">
+                        {plan.price}
+                      </span>
+                      <span className="text-xs opacity-75">{plan.period}</span>
+                    </div>
+                    <p className="mt-4 text-sm opacity-85 leading-relaxed">{plan.desc}</p>
+                  </div>
+
+                  <button
+                    onClick={() =>
+                      setUnlockModalData({ title: plan.name, price: plan.price })
+                    }
+                    className={`mt-6 w-full py-3 rounded-xl font-bold text-sm transition cursor-pointer ${
+                      plan.featured
+                        ? 'bg-amber-500 hover:bg-amber-400 text-slate-950'
+                        : 'bg-slate-900 hover:bg-slate-800 text-white'
+                    }`}
+                  >
+                    {t.selectPlanBtn}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* ADMIN & LEADS DASHBOARD */}
+        {activeTab === 'admin' && (
+          <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
+            <h2 className="text-xl font-bold">
+              Company Requests ({leads.length}) & Newly Registered Workers
+            </h2>
+            {leads.length === 0 ? (
+              <p className="text-sm text-slate-500">
+                No company requests submitted in this browser yet. Fill the &quot;{t.quickTitle}&quot; form to test.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {leads.map((l) => (
+                  <div key={l.id} className="p-4 rounded-lg bg-slate-50 border border-slate-200 text-sm">
+                    <div className="font-bold">{l.company} — <span className="text-amber-600">{l.contact}</span></div>
+                    <div className="text-slate-600 mt-1">{l.details}</div>
+                    <div className="text-xs text-slate-400 mt-1">{l.date}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </main>
+
+      {/* WORKER REGISTRATION MODAL */}
+      {showWorkerModal && (
+        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div className="flex justify-between items-center">
+              <h3 className="text-lg font-extrabold">{t.regModalTitle}</h3>
+              <button
+                onClick={() => setShowWorkerModal(false)}
+                className="text-slate-400 hover:text-slate-700 font-bold text-lg cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            <p className="text-xs text-slate-500">{t.regModalSub}</p>
+            <form onSubmit={handleAddWorker} className="space-y-3">
+              <input
+                type="text"
+                required
+                value={wName}
+                onChange={(e) => setWName(e.target.value)}
+                placeholder={t.fullNamePh}
+                className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm"
+              />
+              <input
+                type="text"
+                required
+                value={wRole}
+                onChange={(e) => setWRole(e.target.value)}
+                placeholder={t.rolePh}
+                className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  value={wCategory}
+                  onChange={(e) => setWCategory(e.target.value)}
+                  className="px-3 py-2.5 rounded-lg border border-slate-300 text-sm bg-white"
+                >
+                  <option value="skilled">{t.skilledTag}</option>
+                  <option value="unskilled">{t.unskilledTag}</option>
+                </select>
+                <select
+                  value={wCountry}
+                  onChange={(e) => setWCountry(e.target.value)}
+                  className="px-3 py-2.5 rounded-lg border border-slate-300 text-sm bg-white"
+                >
+                  <option value="Germany">Germany</option>
+                  <option value="Netherlands">Netherlands</option>
+                  <option value="Spain">Spain</option>
+                  <option value="United Kingdom">United Kingdom</option>
+                  <option value="Italy">Italy</option>
+                </select>
+              </div>
+              <select
+                value={wIndustry}
+                onChange={(e) => setWIndustry(e.target.value)}
+                className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm bg-white"
+              >
+                <option value="Welding & Metal">Welding & Metal</option>
+                <option value="Construction">Construction</option>
+                <option value="Electrical & Tech">Electrical & Tech</option>
+                <option value="Logistics & Drivers">Logistics & Drivers</option>
+                <option value="Agriculture & Food">Agriculture & Food</option>
+                <option value="Hospitality & Care">Hospitality & Care</option>
+              </select>
+              <input
+                type="tel"
+                required
+                value={wPhone}
+                onChange={(e) => setWPhone(e.target.value)}
+                placeholder={t.phonePh}
+                className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm"
+              />
+              <button
+                type="submit"
+                className="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm cursor-pointer"
+              >
+                {t.submitWorkerBtn}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* COMPANY UNLOCK / PAYMENT MODAL */}
+      {unlockModalData && (
+        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div className="flex justify-between items-center">
+              <h3 className="text-lg font-extrabold">{t.unlockTitle}</h3>
+              <button
+                onClick={() => setUnlockModalData(null)}
+                className="text-slate-400 hover:text-slate-700 font-bold text-lg cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="p-3.5 rounded-xl bg-slate-100 text-sm">
+              <div className="font-bold text-slate-900">{unlockModalData.title}</div>
+              <div className="text-amber-600 font-extrabold text-lg mt-1">
+                {unlockModalData.price}
+              </div>
+            </div>
+            <p className="text-xs text-slate-600">{t.unlockSub}</p>
+
+            <div className="space-y-2.5 pt-2">
+              {STRIPE_PAYMENT_LINK && (
+                <a
+                  href={STRIPE_PAYMENT_LINK}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="block text-center w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm"
+                >
+                  {t.payStripeBtn}
+                </a>
+              )}
+              <button
+                onClick={() =>
+                  openWhatsAppForUnlock(unlockModalData.title, unlockModalData.price)
+                }
+                className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm cursor-pointer"
+              >
+                {t.orderWhatsappBtn}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
