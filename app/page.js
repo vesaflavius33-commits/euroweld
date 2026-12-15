@@ -2,9 +2,10 @@
 
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
+import { useAdmin } from '../lib/useAdmin';
 import {
   ShieldCheck, Globe, Briefcase, Users, Search, CheckCircle,
-  Lock, Unlock, PlusCircle, LogOut, UserCheck, Building2, Wrench, Send
+  Lock, Unlock, PlusCircle, LogOut, UserCheck, Building2, Wrench, Send, ShieldAlert, Trash2
 } from 'lucide-react';
 
 const TRADES = [
@@ -31,6 +32,7 @@ const TRANSLATIONS = {
     tabTalent: 'Find Workers',
     tabJobs: 'Open Jobs',
     tabDashboard: 'My Dashboard',
+    tabAdmin: 'Admin Panel',
     btnAuth: 'Sign In / Register',
     btnLogout: 'Sign Out',
     filterTrade: 'All Industries',
@@ -53,6 +55,7 @@ const TRANSLATIONS = {
     tabTalent: 'Cerca Personale',
     tabJobs: 'Offerte di Lavoro',
     tabDashboard: 'Il Mio Profilo',
+    tabAdmin: 'Pannello Admin',
     btnAuth: 'Accedi / Registrati',
     btnLogout: 'Esci',
     filterTrade: 'Tutti i Settori',
@@ -75,6 +78,7 @@ const TRANSLATIONS = {
     tabTalent: 'Candidați Înregistrați',
     tabJobs: 'Locuri de Muncă',
     tabDashboard: 'Contul Meu',
+    tabAdmin: 'Panou Admin',
     btnAuth: 'Autentificare / Cont Nou',
     btnLogout: 'Deconectare',
     filterTrade: 'Toate Domeniile',
@@ -93,8 +97,10 @@ const TRANSLATIONS = {
 };
 
 export default function EuroWeldApp() {
-  const [lang, setLang] = useState('en');
+  const [lang, setLang] = useState('ro');
   const t = TRANSLATIONS[lang];
+
+  const { isAdmin: hookIsAdmin } = useAdmin();
 
   const [activeTab, setActiveTab] = useState('talent');
   const [user, setUser] = useState(null);
@@ -102,6 +108,8 @@ export default function EuroWeldApp() {
   const [workers, setWorkers] = useState([]);
   const [jobs, setJobs] = useState([]);
   const [unlockedIds, setUnlockedIds] = useState([]);
+
+  const isAdmin = profile?.role === 'admin' || hookIsAdmin;
 
   // Filtre
   const [selectedTrade, setSelectedTrade] = useState('');
@@ -293,6 +301,12 @@ export default function EuroWeldApp() {
     }
   }
 
+  async function handleDeleteJob(jobId) {
+    if (!isAdmin) return;
+    await supabase.from('jobs').delete().eq('id', jobId);
+    fetchJobs();
+  }
+
   async function handleApplyJob(jobId) {
     if (!user) {
       setAuthRole('worker');
@@ -365,6 +379,15 @@ export default function EuroWeldApp() {
 
             {user ? (
               <div className="flex items-center gap-2">
+                {isAdmin && (
+                  <button
+                    onClick={() => setActiveTab('admin')}
+                    className="bg-amber-500 hover:bg-amber-400 text-slate-950 px-3 py-2 rounded-lg text-xs font-extrabold flex items-center gap-1"
+                  >
+                    <ShieldAlert className="w-4 h-4" />
+                    <span>ADMIN</span>
+                  </button>
+                )}
                 <button
                   onClick={() => setActiveTab('dashboard')}
                   className="bg-slate-800 hover:bg-slate-700 px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5"
@@ -483,7 +506,7 @@ export default function EuroWeldApp() {
 
       {/* NAVIGATION TABS */}
       <div className="bg-white border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 flex gap-6">
+        <div className="max-w-7xl mx-auto px-4 flex flex-wrap gap-6">
           <button
             onClick={() => setActiveTab('talent')}
             className={`py-4 font-semibold text-sm border-b-2 flex items-center gap-2 ${
@@ -517,6 +540,19 @@ export default function EuroWeldApp() {
             >
               <UserCheck className="w-4 h-4" />
               <span>{t.tabDashboard}</span>
+            </button>
+          )}
+          {isAdmin && (
+            <button
+              onClick={() => setActiveTab('admin')}
+              className={`py-4 font-bold text-sm border-b-2 flex items-center gap-2 ${
+                activeTab === 'admin'
+                  ? 'border-amber-500 text-amber-600'
+                  : 'border-transparent text-amber-600/80 hover:text-amber-700'
+              }`}
+            >
+              <ShieldAlert className="w-4 h-4" />
+              <span>{t.tabAdmin}</span>
             </button>
           )}
         </div>
@@ -557,7 +593,6 @@ export default function EuroWeldApp() {
 
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredWorkers.map((w) => {
-                const isAdmin = profile?.role === 'admin';
                 const isUnlocked = isAdmin || unlockedIds.includes(w.id) || user?.id === w.id;
                 const displayName = isUnlocked
                   ? w.full_name || 'Candidate'
@@ -687,12 +722,23 @@ export default function EuroWeldApp() {
                       <p className="text-sm font-semibold text-emerald-700">Salary: {job.salary_range}</p>
                     )}
                   </div>
-                  <button
-                    onClick={() => handleApplyJob(job.id)}
-                    className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-5 py-2.5 rounded-xl text-sm shrink-0"
-                  >
-                    Apply Now
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      onClick={() => handleApplyJob(job.id)}
+                      className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-5 py-2.5 rounded-xl text-sm"
+                    >
+                      Apply Now
+                    </button>
+                    {isAdmin && (
+                      <button
+                        onClick={() => handleDeleteJob(job.id)}
+                        className="bg-red-100 hover:bg-red-200 text-red-700 p-2.5 rounded-xl"
+                        title="Admin: Șterge anunț"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))
             )}
@@ -704,346 +750,4 @@ export default function EuroWeldApp() {
           <div className="max-w-3xl mx-auto bg-white p-6 md:p-8 rounded-2xl border border-slate-200 shadow-sm">
             {profile.role === 'worker' || profile.role === 'admin' ? (
               <form onSubmit={handleSaveWorkerProfile} className="space-y-5">
-                <div className="border-b border-slate-200 pb-4">
-                  <h2 className="text-2xl font-bold text-slate-900">Worker Professional Profile</h2>
-                  <p className="text-sm text-slate-500">
-                    Complete your details so verified employers in Italy, UK, and EU can find you.
-                  </p>
-                </div>
-
-                <div className="grid md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Full Name</label>
-                    <input
-                      type="text"
-                      required
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
-                      Phone / WhatsApp (with country code)
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="+40 7xx xxx xxx"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Industry / Trade</label>
-                    <select
-                      value={tradeCategory}
-                      onChange={(e) => setTradeCategory(e.target.value)}
-                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
-                    >
-                      {TRADES.map((tr) => (
-                        <option key={tr} value={tr}>{tr}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
-                      Exact Specialization
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. TIG/MIG Welder, C+E Driver, Industrial Electrician"
-                      value={specialization}
-                      onChange={(e) => setSpecialization(e.target.value)}
-                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
-                      Years of Experience
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      max="50"
-                      value={expYears}
-                      onChange={(e) => setExpYears(e.target.value)}
-                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
-                      Certifications / Licenses
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. EN ISO 9606-1, ADR, ANRE"
-                      value={certifications}
-                      onChange={(e) => setCertifications(e.target.value)}
-                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold uppercase text-slate-600 mb-2">
-                    Countries Where You Want to Work
-                  </label>
-                  <div className="flex flex-wrap gap-2">
-                    {COUNTRIES.map((c) => {
-                      const active = preferredCountries.includes(c);
-                      return (
-                        <button
-                          type="button"
-                          key={c}
-                          onClick={() => toggleCountrySelection(c)}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
-                            active
-                              ? 'bg-slate-900 text-white border-slate-900'
-                              : 'bg-slate-50 text-slate-600 border-slate-300'
-                          }`}
-                        >
-                          {c}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
-                    Short Experience Summary & Languages Spoken
-                  </label>
-                  <textarea
-                    rows={3}
-                    placeholder="Describe your work experience, projects completed, and languages (e.g. Romanian, basic Italian, English)..."
-                    value={bio}
-                    onChange={(e) => setBio(e.target.value)}
-                    className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                  />
-                </div>
-
-                {saveMsg && <p className="text-sm font-semibold text-emerald-600">{saveMsg}</p>}
-
-                <button
-                  type="submit"
-                  className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-6 py-3 rounded-xl text-sm"
-                >
-                  Save & Publish Profile
-                </button>
-              </form>
-            ) : (
-              /* DASHBOARD FIRMĂ */
-              <form onSubmit={handlePostJob} className="space-y-5">
-                <div className="border-b border-slate-200 pb-4">
-                  <h2 className="text-2xl font-bold text-slate-900">Post a New Job Offer</h2>
-                  <p className="text-sm text-slate-500">
-                    Publish your vacancy to reach verified European workers immediately.
-                  </p>
-                </div>
-
-                <div className="grid md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Job Title</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. 5 TIG Welders Needed in Milan"
-                      value={jobTitle}
-                      onChange={(e) => setJobTitle(e.target.value)}
-                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Industry</label>
-                    <select
-                      value={jobTrade}
-                      onChange={(e) => setJobTrade(e.target.value)}
-                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
-                    >
-                      {TRADES.map((tr) => (
-                        <option key={tr} value={tr}>{tr}</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div className="grid md:grid-cols-3 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Country</label>
-                    <select
-                      value={jobCountry}
-                      onChange={(e) => setJobCountry(e.target.value)}
-                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
-                    >
-                      {COUNTRIES.map((c) => (
-                        <option key={c} value={c}>{c}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">City</label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Bergamo / London"
-                      value={jobCity}
-                      onChange={(e) => setJobCity(e.target.value)}
-                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Salary Range</label>
-                    <input
-                      type="text"
-                      placeholder="e.g. €2,600 - €3,400 net"
-                      value={jobSalary}
-                      onChange={(e) => setJobSalary(e.target.value)}
-                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
-                    Job Requirements & Accommodation Details
-                  </label>
-                  <textarea
-                    required
-                    rows={3}
-                    value={jobDesc}
-                    onChange={(e) => setJobDesc(e.target.value)}
-                    className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  className="bg-slate-900 hover:bg-slate-800 text-white font-bold px-6 py-3 rounded-xl text-sm flex items-center gap-2"
-                >
-                  <PlusCircle className="w-4 h-4 text-amber-400" />
-                  <span>Publish Job Offer</span>
-                </button>
-              </form>
-            )}
-          </div>
-        )}
-      </main>
-
-      {/* MODAL AUTENTIFICARE / ÎNREGISTRARE */}
-      {showAuthModal && (
-        <div className="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
-            <div className="flex justify-between items-center">
-              <h3 className="text-xl font-bold text-slate-900">
-                {isSignUp ? 'Create Account' : 'Sign In'}
-              </h3>
-              <button onClick={() => setShowAuthModal(false)} className="text-slate-400 hover:text-slate-700">
-                ✕
-              </button>
-            </div>
-
-            {isSignUp && (
-              <div className="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl">
-                <button
-                  type="button"
-                  onClick={() => setAuthRole('worker')}
-                  className={`py-2 rounded-lg text-xs font-bold ${
-                    authRole === 'worker' ? 'bg-white shadow text-slate-900' : 'text-slate-500'
-                  }`}
-                >
-                  I am a Worker
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAuthRole('company')}
-                  className={`py-2 rounded-lg text-xs font-bold ${
-                    authRole === 'company' ? 'bg-white shadow text-slate-900' : 'text-slate-500'
-                  }`}
-                >
-                  I am a Company
-                </button>
-              </div>
-            )}
-
-            <form onSubmit={handleAuth} className="space-y-3">
-              {isSignUp && (
-                <>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Your Full Name"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                  />
-                  {authRole === 'company' && (
-                    <input
-                      type="text"
-                      required
-                      placeholder="Company Name (e.g. MetalWorks SRL)"
-                      value={companyName}
-                      onChange={(e) => setCompanyName(e.target.value)}
-                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                    />
-                  )}
-                  <input
-                    type="text"
-                    required
-                    placeholder="Phone / WhatsApp"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                  />
-                </>
-              )}
-
-              <input
-                type="email"
-                required
-                placeholder="Email address"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-              />
-              <input
-                type="password"
-                required
-                placeholder="Password (min. 6 characters)"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-              />
-
-              {authMessage && <p className="text-xs text-red-600">{authMessage}</p>}
-
-              <button
-                type="submit"
-                className="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-2.5 rounded-xl text-sm"
-              >
-                {isSignUp ? 'Create Free Account' : 'Sign In'}
-              </button>
-            </form>
-
-            <p className="text-center text-xs text-slate-500">
-              {isSignUp ? 'Already have an account?' : "Don't have an account?"}{' '}
-              <button
-                type="button"
-                onClick={() => setIsSignUp(!isSignUp)}
-                className="text-amber-600 font-bold underline"
-              >
-                {isSignUp ? 'Sign In' : 'Register'}
-              </button>
-            </p>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
+                <div className="border-b border-
