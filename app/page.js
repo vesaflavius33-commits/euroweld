@@ -4,11 +4,64 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { INITIAL_WORKERS } from '../lib/workersDatabase';
 import { TRANSLATIONS } from '../lib/translations';
 
-// CONFIGURE YOUR CONTACT, PAYMENT LINK & ADMIN LOGIN:
-const OWNER_WHATSAPP = '40771306494'; // Replace with your WhatsApp number (e.g. 40741234567)
+// CONFIGURE YOUR CONTACT, EMAIL NOTIFICATIONS, DATABASE & ADMIN LOGIN:
+const OWNER_WHATSAPP = '40771306494';
+const WEB3FORMS_ACCESS_KEY = ''; // Optional: paste your Web3Forms Access Key here
+const SUPABASE_URL = 'https://ypsjkvafkjyuixmgbwet.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_qHtxUKwdHuhAFzsTkEJzMg_NPx0RY1w';
 const STRIPE_PAYMENT_LINK = ''; // Optional: paste your Stripe Payment Link URL here
 const ADMIN_EMAIL = 'admin@euroworkforce.com';
 const ADMIN_PASSWORD = 'admin123';
+
+function getSupabaseHeaders(extra = {}) {
+  const headers = {
+    apikey: SUPABASE_ANON_KEY,
+    ...extra
+  };
+  if (SUPABASE_ANON_KEY.startsWith('eyJ')) {
+    headers.Authorization = `Bearer ${SUPABASE_ANON_KEY}`;
+  }
+  return headers;
+}
+
+const CLEAN_SUPABASE_URL = SUPABASE_URL.replace(/\/rest\/v1\/?$/, '').replace(/\/$/, '');
+
+async function sendEmailNotification(subject, payload) {
+  if (!WEB3FORMS_ACCESS_KEY) return;
+  try {
+    await fetch('https://api.web3forms.com/submit', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json'
+      },
+      body: JSON.stringify({
+        access_key: WEB3FORMS_ACCESS_KEY,
+        subject,
+        from_name: 'EuroWorkforce Pro',
+        ...payload
+      })
+    });
+  } catch (e) {
+    // Ignore network errors so UI never blocks
+  }
+}
+
+async function saveToSupabase(table, row) {
+  if (!CLEAN_SUPABASE_URL || !SUPABASE_ANON_KEY) return;
+  try {
+    await fetch(`${CLEAN_SUPABASE_URL}/rest/v1/${table}`, {
+      method: 'POST',
+      headers: getSupabaseHeaders({
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal'
+      }),
+      body: JSON.stringify(row)
+    });
+  } catch (e) {
+    // Ignore network errors
+  }
+}
 
 export default function EuroWorkforcePortal() {
   const [lang, setLang] = useState('en');
@@ -34,8 +87,8 @@ export default function EuroWorkforcePortal() {
 
   // Auth Modal State
   const [showAuthModal, setShowAuthModal] = useState(false);
-  const [authMode, setAuthMode] = useState('login'); // 'login' | 'register'
-  const [accountType, setAccountType] = useState('worker'); // 'worker' | 'company'
+  const [authMode, setAuthMode] = useState('login');
+  const [accountType, setAccountType] = useState('worker');
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [authName, setAuthName] = useState('');
@@ -50,19 +103,67 @@ export default function EuroWorkforcePortal() {
   const [unlockModalData, setUnlockModalData] = useState(null);
 
   useEffect(() => {
+    let localWorkers = [];
+    let localLeads = [];
+
     try {
-      const savedWorkers = JSON.parse(localStorage.getItem('ew_custom_workers') || '[]');
-      const savedLeads = JSON.parse(localStorage.getItem('ew_company_leads') || '[]');
+      localWorkers = JSON.parse(localStorage.getItem('ew_custom_workers') || '[]');
+      localLeads = JSON.parse(localStorage.getItem('ew_company_leads') || '[]');
       const savedUsers = JSON.parse(localStorage.getItem('ew_users') || '[]');
       const savedSession = JSON.parse(localStorage.getItem('ew_current_user') || 'null');
 
-      if (savedWorkers.length > 0) setWorkers([...savedWorkers, ...INITIAL_WORKERS]);
-      if (savedLeads.length > 0) setLeads(savedLeads);
+      if (localWorkers.length > 0) setWorkers([...localWorkers, ...INITIAL_WORKERS]);
+      if (localLeads.length > 0) setLeads(localLeads);
       if (savedUsers.length > 0) setUsers(savedUsers);
       if (savedSession) setCurrentUser(savedSession);
     } catch (e) {
       // Ignore storage errors
     }
+
+    async function loadCloudData() {
+      if (!CLEAN_SUPABASE_URL || !SUPABASE_ANON_KEY) return;
+      try {
+        const headers = getSupabaseHeaders();
+
+        const [wRes, lRes] = await Promise.all([
+          fetch(`${CLEAN_SUPABASE_URL}/rest/v1/workers?select=*&order=created_at.desc`, { headers }),
+          fetch(`${CLEAN_SUPABASE_URL}/rest/v1/leads?select=*&order=created_at.desc`, { headers })
+        ]);
+
+        if (wRes.ok) {
+          const rows = await wRes.json();
+          const mapped = rows.map((row) => ({
+            id: row.id,
+            name: row.name,
+            role: row.role,
+            category: row.category || 'skilled',
+            industry: row.industry || 'Welding & Metal',
+            certification: row.certification || 'Verified Trade',
+            country: row.country || 'Germany',
+            languages: row.languages ? row.languages.split(',') : ['EN'],
+            experience: row.experience || 3,
+            immediate: row.immediate !== false,
+            maskedPhone: row.masked_phone || '***',
+            realPhone: row.real_phone || '',
+            email: row.email || ''
+          }));
+
+          const seen = new Set(mapped.map((m) => m.id));
+          const mergedCustom = [...mapped, ...localWorkers.filter((lw) => !seen.has(lw.id))];
+          setWorkers([...mergedCustom, ...INITIAL_WORKERS]);
+        }
+
+        if (lRes.ok) {
+          const cloudLeads = await lRes.json();
+          const seenLeads = new Set(cloudLeads.map((cl) => cl.id));
+          setLeads([...cloudLeads, ...localLeads.filter((ll) => !seenLeads.has(ll.id))]);
+        }
+      } catch (e) {
+        // Ignore cloud fetch errors
+      }
+    }
+
+    loadCloudData();
   }, []);
 
   const filteredWorkers = useMemo(() => {
@@ -88,7 +189,7 @@ export default function EuroWorkforcePortal() {
     setShowAuthModal(true);
   };
 
-  const handleAuthSubmit = (e) => {
+  const handleAuthSubmit = async (e) => {
     e.preventDefault();
     setAuthError('');
     const cleanEmail = authEmail.trim().toLowerCase();
@@ -143,8 +244,9 @@ export default function EuroWorkforcePortal() {
       if (accountType === 'worker') {
         const parts = authName.trim().split(' ');
         const shortName = parts.length > 1 ? `${parts[0]} ${parts[1].charAt(0)}.` : authName;
+        const workerId = `W-${Date.now().toString().slice(-6)}`;
         const newWorker = {
-          id: `W-${3000 + workers.length}`,
+          id: workerId,
           name: shortName,
           role: authRole || 'General Worker',
           category: authCategory,
@@ -158,12 +260,48 @@ export default function EuroWorkforcePortal() {
           realPhone: authPhone,
           email: cleanEmail
         };
+
         const updatedWorkers = [newWorker, ...workers];
         setWorkers(updatedWorkers);
         localStorage.setItem(
           'ew_custom_workers',
           JSON.stringify(updatedWorkers.filter((w) => w.realPhone))
         );
+
+        await saveToSupabase('workers', {
+          id: newWorker.id,
+          name: newWorker.name,
+          role: newWorker.role,
+          category: newWorker.category,
+          industry: newWorker.industry,
+          certification: newWorker.certification,
+          country: newWorker.country,
+          languages: newWorker.languages.join(','),
+          experience: newWorker.experience,
+          immediate: true,
+          masked_phone: newWorker.maskedPhone,
+          real_phone: newWorker.realPhone,
+          email: newWorker.email
+        });
+
+        await sendEmailNotification(`Muncitor Nou Inscris: ${authName} (${authRole})`, {
+          Tip: 'Inregistrare Muncitor',
+          Nume_Complet: authName,
+          Meserie: authRole,
+          Categorie: authCategory,
+          Domeniu: authIndustry,
+          Tara_Dorita: authCountry,
+          Telefon_WhatsApp: authPhone,
+          Email: cleanEmail
+        });
+      } else {
+        await sendEmailNotification(`Firma Noua Inregistrata: ${authName}`, {
+          Tip: 'Cont Nou Firma',
+          Firma: authName,
+          Tara: authCountry,
+          Telefon_WhatsApp: authPhone,
+          Email: cleanEmail
+        });
       }
 
       setShowAuthModal(false);
@@ -177,7 +315,7 @@ export default function EuroWorkforcePortal() {
     setActiveTab('workers');
   };
 
-  const handleQuickCompanySubmit = (e) => {
+  const handleQuickCompanySubmit = async (e) => {
     e.preventDefault();
     if (!compName || !compContact) return;
     const newLead = {
@@ -191,6 +329,14 @@ export default function EuroWorkforcePortal() {
     setLeads(updated);
     localStorage.setItem('ew_company_leads', JSON.stringify(updated));
 
+    await saveToSupabase('leads', newLead);
+    await sendEmailNotification(`Cerere Noua Muncitori de la ${compName}`, {
+      Tip: 'Cerere Echipa Firma',
+      Firma: compName,
+      Contact_Firma: compContact,
+      Detalii_Cerere: compNeed
+    });
+
     const msg = encodeURIComponent(
       `New Company Request:\nCompany: ${compName}\nContact: ${compContact}\nNeed: ${compNeed}`
     );
@@ -201,7 +347,13 @@ export default function EuroWorkforcePortal() {
     window.open(`https://wa.me/${OWNER_WHATSAPP}?text=${msg}`, '_blank');
   };
 
-  const openWhatsAppForUnlock = (itemTitle, priceLabel) => {
+  const openWhatsAppForUnlock = async (itemTitle, priceLabel) => {
+    await sendEmailNotification(`Cerere Deblocare / Pachet: ${itemTitle}`, {
+      Tip: 'Intentie Plata / Deblocare Contact',
+      Selectie: itemTitle,
+      Tarif: priceLabel
+    });
+
     const msg = encodeURIComponent(
       `Hello! Our company wants to unlock / activate: ${itemTitle} (${priceLabel}). Please send payment details.`
     );
@@ -666,12 +818,13 @@ export default function EuroWorkforcePortal() {
                     Newly Registered Workers ({customRegisteredWorkers.length})
                   </h3>
                   {customRegisteredWorkers.length === 0 ? (
-                    <p className="text-xs text-slate-500">No new workers registered in this browser yet.</p>
+                    <p className="text-xs text-slate-500">No new workers registered yet.</p>
                   ) : (
                     <div className="space-y-2">
                       {customRegisteredWorkers.map((w) => (
                         <div key={w.id} className="p-3 rounded-lg bg-slate-50 border text-sm">
-                          <strong>{w.name}</strong> — {w.role} | Phone: <strong>{w.realPhone}</strong>
+                          <strong>{w.name}</strong> — {w.role} ({w.country}) | Phone:{' '}
+                          <strong>{w.realPhone}</strong>
                         </div>
                       ))}
                     </div>
@@ -878,23 +1031,4 @@ export default function EuroWorkforcePortal() {
                   href={STRIPE_PAYMENT_LINK}
                   target="_blank"
                   rel="noreferrer"
-                  className="block text-center w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm"
-                >
-                  {t.payStripeBtn}
-                </a>
-              )}
-              <button
-                onClick={() =>
-                  openWhatsAppForUnlock(unlockModalData.title, unlockModalData.price)
-                }
-                className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm cursor-pointer"
-              >
-                {t.orderWhatsappBtn}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
+                  className="block text-center w-full py-3 rounded-xl bg-amber-500 hover:
